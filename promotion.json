@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "stage": "promotion",
+  "verdict": "approved",
+  "requestId": "chess-candidate-trainer",
+  "requestSha256": "fa2b483a89256ff7238e34f939ccabb9b0ecf84626789c28b4ddc6deb33a90d5",
+  "contractsSha256": "ac470799f09f01d75f863695a4df1b5177de59741611d209a5d9e729d9db33a9",
+  "commit": "34573af9a13a60ac2049a2284097ab5f58ce624d",
+  "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+  "createdAt": "2026-12-26T22:06:01.437Z",
+  "reviewer": "chess_trainer_independent_review",
+  "identity": {
+    "url": "http://127.0.0.1:3134/api/build-identity",
+    "checkedAt": "2026-12-26T22:06:01.437Z",
+    "commit": "34573af9a13a60ac2049a2284097ab5f58ce624d",
+    "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+    "nativeAssets": {
+      "public/vendor/space-cadet/SpaceCadetPinball.js": "ddff8bf22ebd7c4888cd1cbbbe011c9563cff144f7a0051362f4c5fb5f0ef117",
+      "public/vendor/space-cadet/SpaceCadetPinball.wasm": "48ba94b1de0eb0e97b5db2681da93badf8e8178628465a9f1149ae0f9e2f7ef1",
+      "public/vendor/space-cadet/SpaceCadetPinball.data": "199c5fdcefd62b1965053bf47b0848e08d97830e0fe9e6ba595f8d7006d8782c"
+    }
+  },
+  "inputs": {
+    "requestReview": {
+      "path": "experience/reviews/chess-candidate-trainer.request.json",
+      "sha256": "9829d0d61441b6361deb9af84e6cfad4fc85a0bd65ae98b80e9e957114f66bbf",
+      "bytes": 7222
+    },
+    "report": {
+      "path": "experience-evidence/candidate-34573af/report.json",
+      "sha256": "c3ef68f4dd5cf537548d9844798b4bab90da820edc316420f320ac25cf5a8643",
+      "bytes": 53469
+    },
+    "review": {
+      "path": "experience-evidence/candidate-34573af/candidate-review.json",
+      "sha256": "56e6bb350964fbd36ca32549e3a69eb2eb316dfc7598201869e18df56be34e09",
+      "bytes": 9576
+    }
+  }
+}

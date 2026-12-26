@@ -1,0 +1,9 @@
+## Manual GUI QA (required before any separate production action)
+
+1. Open the Preview through normal Vercel SSO, or use loopback on the same machine. Open **Chess** from the XP desktop. Under **Computer**, choose **Candidate trainer → Start candidate trainer**. The starting board should show no ranking or engine feedback.
+2. Play `e4`. As Black, add `e5`, `c5`, `d5`, `a5`, and `h5` using the board or the Legal candidates picker. Try a duplicate, move `c5` up, and remove/re-add a candidate. The board should not move and no scores or hints should appear before **Submit ranking**.
+3. Submit and check the original order, Black-perspective scores, engine top five, and the loss on a move outside the top five. Continue with `e6`, which was not submitted. Rank and submit five White replies. On **Session**, check 2 scored positions, 10 scored candidates, and ten hit-rate rows with denominators 2 / 2 / 10.
+4. At **390×844** and **320×640**, verify the board, tabs, and dock without scrolling the page. If scoring finishes too quickly to cancel, throttle the network *after loading the game*. Cancel or provoke a timeout. Verify **Retry scoring** and **Continue unscored** stay reachable and no sample was added. Skip explicitly, then play a move and Undo: the restored skip remains counted once and playable. Undo again to remove the abandoned skip. Check that only the selected details scroll. Also maximize, restore, and drag-resize the XP window.
+5. Leave the trainer, then choose **Free both sides**. Both colors should move normally with live hints and no ranking submission.
+
+An authorized Preview session is needed to verify hosted build identity, real scoring, streaming, and cancellation. Loopback verifies the exact source revision and local runtime, not Vercel’s routing or cancellation behavior.

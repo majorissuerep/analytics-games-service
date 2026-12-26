@@ -1,0 +1,1233 @@
+{
+  "schemaVersion": 1,
+  "requestId": "chess-candidate-trainer",
+  "requestSha256": "fa2b483a89256ff7238e34f939ccabb9b0ecf84626789c28b4ddc6deb33a90d5",
+  "contractsSha256": "ac470799f09f01d75f863695a4df1b5177de59741611d209a5d9e729d9db33a9",
+  "candidate": {
+    "commit": "34573af9a13a60ac2049a2284097ab5f58ce624d",
+    "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524"
+  },
+  "author": "chess_trainer_worker",
+  "startedAt": "2026-12-26T21:46:29.752Z",
+  "finishedAt": "2026-12-26T21:59:46.968Z",
+  "environment": {
+    "name": "candidate",
+    "url": "http://127.0.0.1:3134",
+    "configuration": {
+      "mode": "optimized Next.js loopback only; isolated database",
+      "engine": "real bundled Stockfish 18 Lite",
+      "analytics": "test flag enabled; no external transport; trainer tests set consent denied",
+      "browser": "Playwright Chromium; narrow transport fixture isolates recovery UI",
+      "notVercelRuntime": true
+    }
+  },
+  "automation": [
+    {
+      "id": "quality",
+      "command": "[\"npm\",\"run\",\"check\"]",
+      "status": "passed",
+      "artifactIds": [
+        "quality-log"
+      ],
+      "requirementIds": [
+        "TRAIN-BLIND",
+        "TRAIN-ENGINE",
+        "TRAIN-METRICS",
+        "TRAIN-WINDOW",
+        "TRAIN-TESTING"
+      ],
+      "scenarioIds": [
+        "trainer-edges",
+        "trainer-release"
+      ]
+    },
+    {
+      "id": "readiness",
+      "command": "[\"npm\",\"run\",\"experience:gate\",\"--\",\"request\"]",
+      "status": "passed",
+      "artifactIds": [
+        "readiness-log"
+      ],
+      "requirementIds": [
+        "TRAIN-TESTING"
+      ],
+      "scenarioIds": [
+        "trainer-release"
+      ]
+    },
+    {
+      "id": "trainer-browser",
+      "command": "[\"npx\",\"playwright\",\"test\",\"tests/e2e/chess-candidate-trainer.spec.ts\",\"--output=experience-evidence/candidate-34573af/browser\"]",
+      "status": "passed",
+      "artifactIds": [
+        "trainer-browser-log"
+      ],
+      "requirementIds": [
+        "TRAIN-BLIND",
+        "TRAIN-ENGINE",
+        "TRAIN-METRICS",
+        "TRAIN-WINDOW"
+      ],
+      "scenarioIds": [
+        "trainer-journey",
+        "trainer-edges",
+        "trainer-recovery"
+      ]
+    },
+    {
+      "id": "regressions",
+      "command": "[\"npx\",\"playwright\",\"test\",\"tests/e2e/chess-current-position.spec.ts\",\"tests/e2e/application-design.spec.ts\",\"--output=experience-evidence/candidate-34573af/regression-browser\"]",
+      "status": "passed",
+      "artifactIds": [
+        "regressions-log"
+      ],
+      "requirementIds": [
+        "TRAIN-BLIND",
+        "TRAIN-ENGINE",
+        "TRAIN-WINDOW"
+      ],
+      "scenarioIds": [
+        "trainer-journey",
+        "trainer-recovery"
+      ]
+    },
+    {
+      "id": "testing-only",
+      "command": "[\"bash\",\"experience-evidence/candidate-34573af/verify-testing.sh\"]",
+      "status": "passed",
+      "artifactIds": [
+        "testing-only-log"
+      ],
+      "requirementIds": [
+        "TRAIN-TESTING"
+      ],
+      "scenarioIds": [
+        "trainer-release"
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "quality-log",
+      "scenarioId": "trainer-edges",
+      "kind": "log",
+      "path": "experience-evidence/candidate-34573af/quality.log",
+      "sha256": "9ee64c68ce6bfbf1033be7415df9f9ee49aec297742b2954be02ac5025d8c282",
+      "bytes": 7866,
+      "capturedAt": "2026-12-26T21:46:51.103Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "engine/ranking fixtures and actual XP frame",
+      "state": "command exit 0"
+    },
+    {
+      "id": "readiness-log",
+      "scenarioId": "trainer-release",
+      "kind": "log",
+      "path": "experience-evidence/candidate-34573af/readiness.log",
+      "sha256": "237da0b452674b1f5072257a421aa4dda107954e5b34cb19c2c3369a5ef4ca85",
+      "bytes": 290,
+      "capturedAt": "2026-12-26T21:46:51.396Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "frozen testing build and protected Vercel Preview",
+      "state": "command exit 0"
+    },
+    {
+      "id": "trainer-browser-log",
+      "scenarioId": "trainer-journey",
+      "kind": "log",
+      "path": "experience-evidence/candidate-34573af/trainer-browser.log",
+      "sha256": "0f55d520de0c36ad4ef8dedebf37c624ed08e446e54ee5fa0ad73907a600665e",
+      "bytes": 1993,
+      "capturedAt": "2026-12-26T21:47:28.558Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760 then maximized and restored, actual XP frame",
+      "state": "command exit 0"
+    },
+    {
+      "id": "regressions-log",
+      "scenarioId": "trainer-journey",
+      "kind": "log",
+      "path": "experience-evidence/candidate-34573af/regressions.log",
+      "sha256": "308903ac65cf572d6f6256f093387c5eebaff6dd14ad192bb93867fec67774ff",
+      "bytes": 5197,
+      "capturedAt": "2026-12-26T21:48:07.844Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760 then maximized and restored, actual XP frame",
+      "state": "command exit 0"
+    },
+    {
+      "id": "trainer-journey-viewport-b91b67da23a76b54",
+      "scenarioId": "trainer-journey",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-black-feedback-off-list-scored.png",
+      "sha256": "717aa5be4ad8cb5b6e4a6e7f8da0418366f057abab2ac99525cf4f633c511c95",
+      "bytes": 577499,
+      "capturedAt": "2026-12-26T21:46:57.164Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "black-feedback-off-list-scored",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-black-feedback-off-list-scored.json",
+        "sha256": "7d707db922baabb1919f0a90fdd5b8a01cb8f6ad270a33bc4332cf3abf9154ab",
+        "bytes": 895
+      }
+    },
+    {
+      "id": "trainer-journey-viewport-532b6c9a0a7d31d6",
+      "scenarioId": "trainer-journey",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-blind-board-and-edited-order.png",
+      "sha256": "702bb0f55bfe56235ffb39a91b1ec4cfda8249ab694c5d2aedde21fc3a381b9a",
+      "bytes": 566585,
+      "capturedAt": "2026-12-26T21:46:56.125Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "blind-board-and-edited-order",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-blind-board-and-edited-order.json",
+        "sha256": "817dffd9bbefa3485ce4343b022a9dba5f44fef8f5c3f9770d661b74d32bf2aa",
+        "bytes": 893
+      }
+    },
+    {
+      "id": "trainer-journey-viewport-9091b8745869e17b",
+      "scenarioId": "trainer-journey",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-free-both-sides-still-live.png",
+      "sha256": "5150964b33d3bb5f8afb38eec05ddba11258142f2a920a38ea509ac1f4d1c6a8",
+      "bytes": 921110,
+      "capturedAt": "2026-12-26T21:47:01.544Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "free-both-sides-still-live",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-free-both-sides-still-live.json",
+        "sha256": "4dfb01abd10fd342cfbb29961d1f33c0dea11611a8a305535920e150c22b6a88",
+        "bytes": 891
+      }
+    },
+    {
+      "id": "trainer-journey-viewport-f4412efdf4aa40bf",
+      "scenarioId": "trainer-journey",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-opening-no-rank.png",
+      "sha256": "88ad228587a99e6c8c1839199340319eec8a616f27a5c9cbd8c0a95ab62191fa",
+      "bytes": 550175,
+      "capturedAt": "2026-12-26T21:46:54.970Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "opening-no-rank",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-opening-no-rank.json",
+        "sha256": "8e210fefcd05d1f6ef77beef2872ae6f6f80a623ee61e0f22a7825da5ad77c72",
+        "bytes": 880
+      }
+    },
+    {
+      "id": "trainer-journey-viewport-cb9994262ef2e951",
+      "scenarioId": "trainer-journey",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-session-2-positions-10-candidates.png",
+      "sha256": "150b6dfb86da495e4313e0afefab21e43b66342f06c08f5a0e4f9263d0fe29c2",
+      "bytes": 583259,
+      "capturedAt": "2026-12-26T21:46:58.179Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "session-2-positions-10-candidates",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-session-2-positions-10-candidates.json",
+        "sha256": "cca57a90405c60a140f54bcbb695de575957633dba37a84fddf651075d032d8d",
+        "bytes": 898
+      }
+    },
+    {
+      "id": "trainer-journey-viewport-8736ff60f7a0fc84",
+      "scenarioId": "trainer-journey",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-session-maximized.png",
+      "sha256": "93f2a0850ab5a08363a499fa4acf09815d0506aac70b73e6de0c20fcf15d096f",
+      "bytes": 204267,
+      "capturedAt": "2026-12-26T21:46:58.610Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "maximized",
+      "state": "session-maximized",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-session-maximized.json",
+        "sha256": "ab8647658b4523e6a2ddfc2adeae740ccd2e32b1d31ff806b2dc881bb94f7247",
+        "bytes": 874
+      }
+    },
+    {
+      "id": "trainer-journey-viewport-2c7e236e38ee857e",
+      "scenarioId": "trainer-journey",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-session-resized.png",
+      "sha256": "bcd21a5b1c42cad6149b116f876b1c673137c405733d71e6006c9133776c86a1",
+      "bytes": 928701,
+      "capturedAt": "2026-12-26T21:46:59.548Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "manually-resized",
+      "state": "session-resized",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-session-resized.json",
+        "sha256": "73c11753cbd7b9f2bfb9b0cbadceab82ed3b80676da86854bd309e5ca45fbf8c",
+        "bytes": 879
+      }
+    },
+    {
+      "id": "trainer-journey-viewport-5503aa0fcaaede84",
+      "scenarioId": "trainer-journey",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-session-restored.png",
+      "sha256": "1f4597e124ac4b10d61dc4de8b848edb79bbd2d49c3173f9f881fdb5d28f4bca",
+      "bytes": 583349,
+      "capturedAt": "2026-12-26T21:46:58.985Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "session-restored",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-1bbc9-tch-back-to-free-live-hints/trainer-journey-session-restored.json",
+        "sha256": "1221e42c36f14abd750fb3f3aebe54d56da0f96d2a552878f19f869e08876626",
+        "bytes": 881
+      }
+    },
+    {
+      "id": "trainer-edges-viewport-b1b81a3728bb50eb",
+      "scenarioId": "trainer-edges",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-2990e-rough-the-legal-move-picker/trainer-edges-four-distinct-promotions-still-blind.png",
+      "sha256": "4d6fbf1430bb46eeaa440dce9217c395c3afe35b04f0da9c0b20d03be0709524",
+      "bytes": 570238,
+      "capturedAt": "2026-12-26T21:47:19.564Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "four-distinct-promotions-still-blind",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-2990e-rough-the-legal-move-picker/trainer-edges-four-distinct-promotions-still-blind.json",
+        "sha256": "a160066f55e2760a57d2633dba489a0c88f35b1731c7cf09b5a7606266fdb500",
+        "bytes": 899
+      }
+    },
+    {
+      "id": "trainer-edges-viewport-f553c60c0bddf8e8",
+      "scenarioId": "trainer-edges",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-2990e-rough-the-legal-move-picker/trainer-edges-underpromotion-played-after-scoring.png",
+      "sha256": "b9d3d122673c1fb6780eb0f88d2bd10b43153e4c14621b8c72279031a1778449",
+      "bytes": 560462,
+      "capturedAt": "2026-12-26T21:47:20.176Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "underpromotion-played-after-scoring",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-ra-2990e-rough-the-legal-move-picker/trainer-edges-underpromotion-played-after-scoring.json",
+        "sha256": "2845512c467b7775fd0d138158947aec230cb9d5132d35687c5dec1d355f57b2",
+        "bytes": 898
+      }
+    },
+    {
+      "id": "trainer-edges-viewport-8c7b86a1d50ea7b9",
+      "scenarioId": "trainer-edges",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-re-bddb3-no-sample-means-no-hit-rate/trainer-edges-black-in-check-one-legal-candidate.png",
+      "sha256": "253267809176b18af8167f017d017c220da13068690247d0ffe2d6834666ef3d",
+      "bytes": 564079,
+      "capturedAt": "2026-12-26T21:47:11.625Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "black-in-check-one-legal-candidate",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-re-bddb3-no-sample-means-no-hit-rate/trainer-edges-black-in-check-one-legal-candidate.json",
+        "sha256": "c0830b28c45fcc02d5de290c8833d3661e3578a8b992a93f23f873110b935952",
+        "bytes": 897
+      }
+    },
+    {
+      "id": "trainer-edges-viewport-0e41a0d6f38ed89c",
+      "scenarioId": "trainer-edges",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-re-bddb3-no-sample-means-no-hit-rate/trainer-edges-forced-reply-scored.png",
+      "sha256": "9e81f2c685b80b7a264cb266f52d526d664fdb264954ae4fa81584d5a473e4f8",
+      "bytes": 575852,
+      "capturedAt": "2026-12-26T21:47:11.809Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "forced-reply-scored",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-re-bddb3-no-sample-means-no-hit-rate/trainer-edges-forced-reply-scored.json",
+        "sha256": "b7ce47f43297d2a22b281cb4d289d591c6eb3ef6e4d917cb9c50067298e0857c",
+        "bytes": 882
+      }
+    },
+    {
+      "id": "trainer-edges-viewport-ff4672f6c056112c",
+      "scenarioId": "trainer-edges",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-re-bddb3-no-sample-means-no-hit-rate/trainer-edges-terminal-no-request.png",
+      "sha256": "cae505f9ead030ad42fbf5fc9ea63b0d66a7d3a38086b1d865704acbc6d03d86",
+      "bytes": 551393,
+      "capturedAt": "2026-12-26T21:47:12.776Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "terminal-no-request",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-re-bddb3-no-sample-means-no-hit-rate/trainer-edges-terminal-no-request.json",
+        "sha256": "9cfd23310f88d6fec9400a41c6e238f8b74d670b54e2318f5f66dad5e6f05cad",
+        "bytes": 882
+      }
+    },
+    {
+      "id": "trainer-edges-viewport-29566d4f5ddf6214",
+      "scenarioId": "trainer-edges",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-re-bddb3-no-sample-means-no-hit-rate/trainer-edges-terminal-session-preserved.png",
+      "sha256": "c53a408c994881ae6b36d8ad57123e83470f4dedfaac9fad42d48ee9b437a747",
+      "bytes": 582460,
+      "capturedAt": "2026-12-26T21:47:12.959Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "terminal-session-preserved",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-re-bddb3-no-sample-means-no-hit-rate/trainer-edges-terminal-session-preserved.json",
+        "sha256": "ecfdadea34cde81c3634a8adf1402af5870d46e6b537e2b628cab23cece7ddf2",
+        "bytes": 889
+      }
+    },
+    {
+      "id": "trainer-edges-viewport-7c8ed696100d2df6",
+      "scenarioId": "trainer-edges",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-re-bddb3-no-sample-means-no-hit-rate/trainer-edges-zero-sample-session.png",
+      "sha256": "d37605e15f5862e6af301cf41247677791539c648a0651a36f8baa5de22d1e89",
+      "bytes": 564851,
+      "capturedAt": "2026-12-26T21:47:04.841Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "zero-sample-session",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-re-bddb3-no-sample-means-no-hit-rate/trainer-edges-zero-sample-session.json",
+        "sha256": "155c21d6b568fb5fd4b23ec812fdaa53ba7d5a21003d6357593e0186a27c9a94",
+        "bytes": 882
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-d44c615ba7940769",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-cancel-retry-skip-320.png",
+      "sha256": "bb9843ebdf563b696fb88e688b1ae48599d1ef2ea790fad967663446ac943c7b",
+      "bytes": 50863,
+      "capturedAt": "2026-12-26T21:47:24.567Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "window": "clamped",
+      "state": "cancel-retry-skip-320",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-cancel-retry-skip-320.json",
+        "sha256": "e1fde87189da39fde5e17f207597e133b1fa1d8a91c74305ff040074ba0bc619",
+        "bytes": 876
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-943d94006d9b6526",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-cancel-retry-skip-390.png",
+      "sha256": "9a92c743eb95ecbc73a3dd3456cc03af188caaf5e00f67ec305af8611862de64",
+      "bytes": 73015,
+      "capturedAt": "2026-12-26T21:47:24.354Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "window": "clamped",
+      "state": "cancel-retry-skip-390",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-cancel-retry-skip-390.json",
+        "sha256": "50791160c350af8e2103ca280e7f04a8dd57f0e5a952fee2bae3b13060f1cde5",
+        "bytes": 876
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-1a0e6c5f8e7066bc",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-failure-actions-with-session-scrolled-320.png",
+      "sha256": "df6111b35b4b052c83f3c365cce7596e57ddb76392ee8b4cda9f1a82f77f00b6",
+      "bytes": 56846,
+      "capturedAt": "2026-12-26T21:47:25.065Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "window": "clamped",
+      "state": "failure-actions-with-session-scrolled-320",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-failure-actions-with-session-scrolled-320.json",
+        "sha256": "37304cb3a8e89aa6b8292a0985e1365705e6ba3ca908fb8dd13ff26e91234811",
+        "bytes": 896
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-5f94d1122fd1a28e",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-failure-actions-with-session-scrolled-390.png",
+      "sha256": "a70ca77a18cea1afa746a672c12171fc6fab1b722625990115f49fd99a0ae9fd",
+      "bytes": 79841,
+      "capturedAt": "2026-12-26T21:47:24.903Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "window": "clamped",
+      "state": "failure-actions-with-session-scrolled-390",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-failure-actions-with-session-scrolled-390.json",
+        "sha256": "5fe25e400e02f56832cf02d6c1a421408aedd0389862ecf71786efad5d038f78",
+        "bytes": 896
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-27091cc24eadd467",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-fresh-result-solid-forced-colors.png",
+      "sha256": "5ada6cbeed6b5a20c0553d99c7cb5b7aa4032a0295b5c754114dca212fe10b10",
+      "bytes": 56231,
+      "capturedAt": "2026-12-26T21:47:25.251Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "window": "clamped",
+      "state": "fresh-result-solid-forced-colors",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-fresh-result-solid-forced-colors.json",
+        "sha256": "70ea6b7ff27457c20464420c7625df117cb91ddb600d1c5c238b27b366d60c0f",
+        "bytes": 887
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-0f29b52820d5d29d",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-one-explicit-skip.png",
+      "sha256": "e51712ffc04913a48e9cdd685252775ad6cdbcd37d917126ef6724f7384f0bcc",
+      "bytes": 54740,
+      "capturedAt": "2026-12-26T21:47:25.753Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "window": "clamped",
+      "state": "one-explicit-skip",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-one-explicit-skip.json",
+        "sha256": "73d9a2036276cbec45b48a663376820af792c349b24ae4137d7d5063f4287ca9",
+        "bytes": 872
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-c99392b2071b5b66",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-scoped-scoring-320.png",
+      "sha256": "94a1bba8b8ac4cb79f04d68fcab37da10879f7630f5dbf4484694aa44c0f89a8",
+      "bytes": 50124,
+      "capturedAt": "2026-12-26T21:47:24.048Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "window": "clamped",
+      "state": "scoped-scoring-320",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-scoped-scoring-320.json",
+        "sha256": "0db1118dba35e9e884ad6c0a819cc37d145e678103ee286b01c71be49bad9d06",
+        "bytes": 873
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-2ee93e3b9fd38801",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-scoped-scoring-390.png",
+      "sha256": "757f2cb7cc37936bbc6fd2900507ca3ad414aecf751f848af54d8626d9ce85ec",
+      "bytes": 72401,
+      "capturedAt": "2026-12-26T21:47:23.786Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "window": "clamped",
+      "state": "scoped-scoring-390",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-scoped-scoring-390.json",
+        "sha256": "35fddf7b6234963f554b75575fcea4a058541a811dd6409e1fb0fc71a02c8340",
+        "bytes": 873
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-2d2c13beb7481fa9",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-skip-only-no-scored-rates.png",
+      "sha256": "477b0897644d677b0f6ed6546cddba5cc5f8606c5ad9d9f9aaa9f215fd6fa144",
+      "bytes": 54182,
+      "capturedAt": "2026-12-26T21:47:27.636Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "window": "clamped",
+      "state": "skip-only-no-scored-rates",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-skip-only-no-scored-rates.json",
+        "sha256": "111194047012f8e142ee2ae6c840d2081d955bffeaec97be51067ceadb09e268",
+        "bytes": 880
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-e7dbdc2856a3f95c",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-submit-hittable-320.png",
+      "sha256": "53e583ffc469735ea58828f20f94622247fe0ca8b82f48a85e169fc3714d1c1b",
+      "bytes": 50307,
+      "capturedAt": "2026-12-26T21:47:22.281Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "window": "clamped",
+      "state": "submit-hittable-320",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-submit-hittable-320.json",
+        "sha256": "986dc5e3a2d707cb04e366d9ced19369e76bf688ab5183b7e90ba5264bb46f1e",
+        "bytes": 874
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-25e3e6e481c22b3f",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-submit-hittable-390.png",
+      "sha256": "2c3fe03d7db3d39ae7aecb34931ed09c9db00b7bff48b7cd9e91769a8f3a2664",
+      "bytes": 72787,
+      "capturedAt": "2026-12-26T21:47:22.144Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "window": "clamped",
+      "state": "submit-hittable-390",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-submit-hittable-390.json",
+        "sha256": "08a88bbb11808f4ce3498d7a7825b930b2abb0d75cb95600a0e40bb3954f6fee",
+        "bytes": 874
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-028e1475f7fb79a9",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-undo-removes-abandoned-skip-retains-restored-score.png",
+      "sha256": "490f195defce5260d06ece5feef372d8be85461cdb1cece55454e5fbb5601764",
+      "bytes": 54574,
+      "capturedAt": "2026-12-26T21:47:26.115Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "window": "clamped",
+      "state": "undo-removes-abandoned-skip-retains-restored-score",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-undo-removes-abandoned-skip-retains-restored-score.json",
+        "sha256": "eb7efcd83894ae9e53e86cfaf5b087b664fbb4f6dd8d687a0fc0728adf05f2a9",
+        "bytes": 905
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-506fd310c9ab4bba",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-undo-restores-opening-no-ranking.png",
+      "sha256": "0285d9ece7ce738a631fc6ce440ce0bf335879c4925c630f12eb460899ec5537",
+      "bytes": 53695,
+      "capturedAt": "2026-12-26T21:47:27.782Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "window": "clamped",
+      "state": "undo-restores-opening-no-ranking",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-undo-restores-opening-no-ranking.json",
+        "sha256": "9101a93ae965fb76529e1787326d04c1377fe833916de97b84388e50fa00f6f3",
+        "bytes": 887
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-65dcee6a59052672",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-undo-retains-restored-skip-once.png",
+      "sha256": "bdcd1723284e97a894dd9a2d83ba3589a6d7150c47878f20bc23a67ac8d17039",
+      "bytes": 55048,
+      "capturedAt": "2026-12-26T21:47:25.984Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "window": "clamped",
+      "state": "undo-retains-restored-skip-once",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-undo-retains-restored-skip-once.json",
+        "sha256": "1962567617a0e8dfcbff450eb808ec1aa26b8aaeeb2d558be3d81d0a49c7f974",
+        "bytes": 886
+      }
+    },
+    {
+      "id": "trainer-recovery-viewport-6757eb214c6b8c46",
+      "scenarioId": "trainer-recovery",
+      "kind": "viewport",
+      "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-window-close-aborts.png",
+      "sha256": "245d64d1dd2e9d7609c8652733b55e0e3ee30d60af594db7372c7f7c4ab0866d",
+      "bytes": 244553,
+      "capturedAt": "2026-12-26T21:47:28.443Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "window": "clamped",
+      "state": "window-close-aborts",
+      "capture": {
+        "path": "experience-evidence/candidate-34573af/browser/chess-candidate-trainer-tr-905ae-xplicit-skip-changes-counts/trainer-recovery-window-close-aborts.json",
+        "sha256": "20797626624abb831ae9ded3de6c0ab1bd4839a773b5dff016fe69372286bcd6",
+        "bytes": 874
+      }
+    },
+    {
+      "id": "trainer-journey-sequence-92c1dde1f0ec64fe",
+      "scenarioId": "trainer-journey",
+      "kind": "sequence",
+      "path": "experience-evidence/candidate-34573af/sequences/trainer-journey-sequence-92c1dde1f0ec64fe.json",
+      "sha256": "c3c27c6b3a328eb4e83700301139407585f950426e4b625599fba7061fa8352a",
+      "bytes": 2720,
+      "capturedAt": "2026-12-26T21:48:07.942Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "opening-no-rank → blind-board-and-edited-order → black-feedback-off-list-scored → session-2-positions-10-candidates → session-restored → free-both-sides-still-live"
+    },
+    {
+      "id": "trainer-edges-sequence-f40805245f7e539f",
+      "scenarioId": "trainer-edges",
+      "kind": "sequence",
+      "path": "experience-evidence/candidate-34573af/sequences/trainer-edges-sequence-f40805245f7e539f.json",
+      "sha256": "7554db6b7bd71f1dde90a326c2d1fd495bd569caf130ec92e695818130c9e2f6",
+      "bytes": 3162,
+      "capturedAt": "2026-12-26T21:48:07.942Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "requested1000x760",
+      "state": "zero-sample-session → black-in-check-one-legal-candidate → forced-reply-scored → terminal-no-request → terminal-session-preserved → four-distinct-promotions-still-blind → underpromotion-played-after-scoring"
+    },
+    {
+      "id": "trainer-recovery-sequence-cffd79ab29b101a0",
+      "scenarioId": "trainer-recovery",
+      "kind": "sequence",
+      "path": "experience-evidence/candidate-34573af/sequences/trainer-recovery-sequence-cffd79ab29b101a0.json",
+      "sha256": "a5b34967a7958bca7d0a2ca477e6d259baaeacca4e6db15c9c441d7ccc3dae36",
+      "bytes": 4872,
+      "capturedAt": "2026-12-26T21:48:07.942Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "window": "clamped",
+      "state": "submit-hittable-320 → scoped-scoring-320 → cancel-retry-skip-320 → failure-actions-with-session-scrolled-320 → fresh-result-solid-forced-colors → one-explicit-skip → undo-retains-restored-skip-once → undo-removes-abandoned-skip-retains-restored-score → skip-only-no-scored-rates → undo-restores-opening-no-ranking → window-close-aborts"
+    },
+    {
+      "id": "trainer-recovery-sequence-78a53943916dbc46",
+      "scenarioId": "trainer-recovery",
+      "kind": "sequence",
+      "path": "experience-evidence/candidate-34573af/sequences/trainer-recovery-sequence-78a53943916dbc46.json",
+      "sha256": "b986244f6a53d8c072e94cc59824b4260deda3785d8001b31a499a0365c8ecb0",
+      "bytes": 1901,
+      "capturedAt": "2026-12-26T21:48:07.942Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "window": "clamped",
+      "state": "submit-hittable-390 → scoped-scoring-390 → cancel-retry-skip-390 → failure-actions-with-session-scrolled-390"
+    },
+    {
+      "id": "trainer-recovery-log-39",
+      "scenarioId": "trainer-recovery",
+      "kind": "log",
+      "path": "experience-evidence/candidate-34573af/trainer-browser.log",
+      "sha256": "0f55d520de0c36ad4ef8dedebf37c624ed08e446e54ee5fa0ad73907a600665e",
+      "bytes": 1993,
+      "capturedAt": "2026-12-26T21:47:28.558Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "window": "actual XP frame constrained to 390x844 and 320x640",
+      "state": "390×844 and 320×640 pre-scroll control hit-testing, abort/stale guards, explicit skips and Undo"
+    },
+    {
+      "id": "trainer-edges-log-40",
+      "scenarioId": "trainer-edges",
+      "kind": "log",
+      "path": "experience-evidence/candidate-34573af/trainer-browser.log",
+      "sha256": "0f55d520de0c36ad4ef8dedebf37c624ed08e446e54ee5fa0ad73907a600665e",
+      "bytes": 1993,
+      "capturedAt": "2026-12-26T21:47:28.558Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "engine/ranking fixtures and actual XP frame",
+      "state": "Real 48-root result, direct streamed disconnect plus replacement, forced replies, terminal and promotion journey"
+    },
+    {
+      "id": "trainer-recovery-log-41",
+      "scenarioId": "trainer-recovery",
+      "kind": "log",
+      "path": "experience-evidence/candidate-34573af/narrow-entry.log",
+      "sha256": "62c0d1bade9f8ff2ceb01665050ac038284aaf22f719706cc60292bbf7388833",
+      "bytes": 216,
+      "capturedAt": "2026-12-26T21:56:27.765Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "window": "actual XP frame constrained to 390x844 and 320x640",
+      "state": "Start candidate trainer is hittable on fresh XP launches at both narrow sizes"
+    },
+    {
+      "id": "testing-only-log",
+      "scenarioId": "trainer-release",
+      "kind": "log",
+      "path": "experience-evidence/candidate-34573af/testing-only.log",
+      "sha256": "6daa66614c75f2baa90dd63903dbdf93f8e706775daf265b1e230e8daa7353f1",
+      "bytes": 3824,
+      "capturedAt": "2026-12-26T21:59:46.753Z",
+      "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+      "environment": "candidate",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "window": "frozen testing build and protected Vercel Preview",
+      "state": "command exit 0"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "TRAIN-BLIND",
+      "status": "passed",
+      "scenarioIds": [
+        "trainer-journey",
+        "trainer-edges"
+      ],
+      "artifactIds": [
+        "quality-log",
+        "trainer-browser-log",
+        "regressions-log",
+        "trainer-journey-viewport-b91b67da23a76b54",
+        "trainer-journey-viewport-532b6c9a0a7d31d6",
+        "trainer-journey-viewport-9091b8745869e17b",
+        "trainer-journey-viewport-f4412efdf4aa40bf",
+        "trainer-journey-viewport-cb9994262ef2e951",
+        "trainer-journey-viewport-8736ff60f7a0fc84",
+        "trainer-journey-viewport-2c7e236e38ee857e",
+        "trainer-journey-viewport-5503aa0fcaaede84",
+        "trainer-edges-viewport-b1b81a3728bb50eb",
+        "trainer-edges-viewport-f553c60c0bddf8e8",
+        "trainer-edges-viewport-8c7b86a1d50ea7b9",
+        "trainer-edges-viewport-0e41a0d6f38ed89c",
+        "trainer-edges-viewport-ff4672f6c056112c",
+        "trainer-edges-viewport-29566d4f5ddf6214",
+        "trainer-edges-viewport-7c8ed696100d2df6",
+        "trainer-journey-sequence-92c1dde1f0ec64fe",
+        "trainer-edges-sequence-f40805245f7e539f",
+        "trainer-edges-log-40"
+      ]
+    },
+    {
+      "id": "TRAIN-ENGINE",
+      "status": "passed",
+      "scenarioIds": [
+        "trainer-journey",
+        "trainer-edges",
+        "trainer-recovery"
+      ],
+      "artifactIds": [
+        "quality-log",
+        "trainer-browser-log",
+        "regressions-log",
+        "trainer-journey-viewport-b91b67da23a76b54",
+        "trainer-journey-viewport-532b6c9a0a7d31d6",
+        "trainer-journey-viewport-9091b8745869e17b",
+        "trainer-journey-viewport-f4412efdf4aa40bf",
+        "trainer-journey-viewport-cb9994262ef2e951",
+        "trainer-journey-viewport-8736ff60f7a0fc84",
+        "trainer-journey-viewport-2c7e236e38ee857e",
+        "trainer-journey-viewport-5503aa0fcaaede84",
+        "trainer-edges-viewport-b1b81a3728bb50eb",
+        "trainer-edges-viewport-f553c60c0bddf8e8",
+        "trainer-edges-viewport-8c7b86a1d50ea7b9",
+        "trainer-edges-viewport-0e41a0d6f38ed89c",
+        "trainer-edges-viewport-ff4672f6c056112c",
+        "trainer-edges-viewport-29566d4f5ddf6214",
+        "trainer-edges-viewport-7c8ed696100d2df6",
+        "trainer-recovery-viewport-d44c615ba7940769",
+        "trainer-recovery-viewport-943d94006d9b6526",
+        "trainer-recovery-viewport-1a0e6c5f8e7066bc",
+        "trainer-recovery-viewport-5f94d1122fd1a28e",
+        "trainer-recovery-viewport-27091cc24eadd467",
+        "trainer-recovery-viewport-0f29b52820d5d29d",
+        "trainer-recovery-viewport-c99392b2071b5b66",
+        "trainer-recovery-viewport-2ee93e3b9fd38801",
+        "trainer-recovery-viewport-2d2c13beb7481fa9",
+        "trainer-recovery-viewport-e7dbdc2856a3f95c",
+        "trainer-recovery-viewport-25e3e6e481c22b3f",
+        "trainer-recovery-viewport-028e1475f7fb79a9",
+        "trainer-recovery-viewport-506fd310c9ab4bba",
+        "trainer-recovery-viewport-65dcee6a59052672",
+        "trainer-recovery-viewport-6757eb214c6b8c46",
+        "trainer-journey-sequence-92c1dde1f0ec64fe",
+        "trainer-edges-sequence-f40805245f7e539f",
+        "trainer-recovery-sequence-cffd79ab29b101a0",
+        "trainer-recovery-sequence-78a53943916dbc46",
+        "trainer-recovery-log-39",
+        "trainer-edges-log-40",
+        "trainer-recovery-log-41"
+      ]
+    },
+    {
+      "id": "TRAIN-METRICS",
+      "status": "passed",
+      "scenarioIds": [
+        "trainer-journey",
+        "trainer-edges",
+        "trainer-recovery"
+      ],
+      "artifactIds": [
+        "quality-log",
+        "trainer-browser-log",
+        "regressions-log",
+        "trainer-journey-viewport-b91b67da23a76b54",
+        "trainer-journey-viewport-532b6c9a0a7d31d6",
+        "trainer-journey-viewport-9091b8745869e17b",
+        "trainer-journey-viewport-f4412efdf4aa40bf",
+        "trainer-journey-viewport-cb9994262ef2e951",
+        "trainer-journey-viewport-8736ff60f7a0fc84",
+        "trainer-journey-viewport-2c7e236e38ee857e",
+        "trainer-journey-viewport-5503aa0fcaaede84",
+        "trainer-edges-viewport-b1b81a3728bb50eb",
+        "trainer-edges-viewport-f553c60c0bddf8e8",
+        "trainer-edges-viewport-8c7b86a1d50ea7b9",
+        "trainer-edges-viewport-0e41a0d6f38ed89c",
+        "trainer-edges-viewport-ff4672f6c056112c",
+        "trainer-edges-viewport-29566d4f5ddf6214",
+        "trainer-edges-viewport-7c8ed696100d2df6",
+        "trainer-recovery-viewport-d44c615ba7940769",
+        "trainer-recovery-viewport-943d94006d9b6526",
+        "trainer-recovery-viewport-1a0e6c5f8e7066bc",
+        "trainer-recovery-viewport-5f94d1122fd1a28e",
+        "trainer-recovery-viewport-27091cc24eadd467",
+        "trainer-recovery-viewport-0f29b52820d5d29d",
+        "trainer-recovery-viewport-c99392b2071b5b66",
+        "trainer-recovery-viewport-2ee93e3b9fd38801",
+        "trainer-recovery-viewport-2d2c13beb7481fa9",
+        "trainer-recovery-viewport-e7dbdc2856a3f95c",
+        "trainer-recovery-viewport-25e3e6e481c22b3f",
+        "trainer-recovery-viewport-028e1475f7fb79a9",
+        "trainer-recovery-viewport-506fd310c9ab4bba",
+        "trainer-recovery-viewport-65dcee6a59052672",
+        "trainer-recovery-viewport-6757eb214c6b8c46",
+        "trainer-journey-sequence-92c1dde1f0ec64fe",
+        "trainer-edges-sequence-f40805245f7e539f",
+        "trainer-recovery-sequence-cffd79ab29b101a0",
+        "trainer-recovery-sequence-78a53943916dbc46",
+        "trainer-recovery-log-39",
+        "trainer-edges-log-40",
+        "trainer-recovery-log-41"
+      ]
+    },
+    {
+      "id": "TRAIN-WINDOW",
+      "status": "passed",
+      "scenarioIds": [
+        "trainer-journey",
+        "trainer-recovery"
+      ],
+      "artifactIds": [
+        "trainer-browser-log",
+        "regressions-log",
+        "trainer-journey-viewport-b91b67da23a76b54",
+        "trainer-journey-viewport-532b6c9a0a7d31d6",
+        "trainer-journey-viewport-9091b8745869e17b",
+        "trainer-journey-viewport-f4412efdf4aa40bf",
+        "trainer-journey-viewport-cb9994262ef2e951",
+        "trainer-journey-viewport-8736ff60f7a0fc84",
+        "trainer-journey-viewport-2c7e236e38ee857e",
+        "trainer-journey-viewport-5503aa0fcaaede84",
+        "trainer-recovery-viewport-d44c615ba7940769",
+        "trainer-recovery-viewport-943d94006d9b6526",
+        "trainer-recovery-viewport-1a0e6c5f8e7066bc",
+        "trainer-recovery-viewport-5f94d1122fd1a28e",
+        "trainer-recovery-viewport-27091cc24eadd467",
+        "trainer-recovery-viewport-0f29b52820d5d29d",
+        "trainer-recovery-viewport-c99392b2071b5b66",
+        "trainer-recovery-viewport-2ee93e3b9fd38801",
+        "trainer-recovery-viewport-2d2c13beb7481fa9",
+        "trainer-recovery-viewport-e7dbdc2856a3f95c",
+        "trainer-recovery-viewport-25e3e6e481c22b3f",
+        "trainer-recovery-viewport-028e1475f7fb79a9",
+        "trainer-recovery-viewport-506fd310c9ab4bba",
+        "trainer-recovery-viewport-65dcee6a59052672",
+        "trainer-recovery-viewport-6757eb214c6b8c46",
+        "trainer-journey-sequence-92c1dde1f0ec64fe",
+        "trainer-recovery-sequence-cffd79ab29b101a0",
+        "trainer-recovery-sequence-78a53943916dbc46",
+        "trainer-recovery-log-39",
+        "trainer-recovery-log-41"
+      ]
+    },
+    {
+      "id": "TRAIN-TESTING",
+      "status": "passed",
+      "scenarioIds": [
+        "trainer-release"
+      ],
+      "artifactIds": [
+        "readiness-log",
+        "testing-only-log"
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "trainer-journey",
+      "status": "passed",
+      "artifactIds": [
+        "trainer-browser-log",
+        "regressions-log",
+        "trainer-journey-viewport-b91b67da23a76b54",
+        "trainer-journey-viewport-532b6c9a0a7d31d6",
+        "trainer-journey-viewport-9091b8745869e17b",
+        "trainer-journey-viewport-f4412efdf4aa40bf",
+        "trainer-journey-viewport-cb9994262ef2e951",
+        "trainer-journey-viewport-8736ff60f7a0fc84",
+        "trainer-journey-viewport-2c7e236e38ee857e",
+        "trainer-journey-viewport-5503aa0fcaaede84",
+        "trainer-journey-sequence-92c1dde1f0ec64fe"
+      ],
+      "observed": "The actual 1000×760 XP window starts with no scoring; both blind orders, Black then White, score after Submit. A non-submitted move continues. Original order/rank/pawn loss and 2 positions/10 candidates observed. Maximize, restore, 822×594 resize and Free both sides live hints passed."
+    },
+    {
+      "id": "trainer-edges",
+      "status": "passed",
+      "artifactIds": [
+        "quality-log",
+        "trainer-edges-viewport-b1b81a3728bb50eb",
+        "trainer-edges-viewport-f553c60c0bddf8e8",
+        "trainer-edges-viewport-8c7b86a1d50ea7b9",
+        "trainer-edges-viewport-0e41a0d6f38ed89c",
+        "trainer-edges-viewport-ff4672f6c056112c",
+        "trainer-edges-viewport-29566d4f5ddf6214",
+        "trainer-edges-viewport-7c8ed696100d2df6",
+        "trainer-edges-sequence-f40805245f7e539f",
+        "trainer-edges-log-40"
+      ],
+      "observed": "Real Stockfish returned all 48 legal roots at one exact depth, with identical repeat. Real streamed client disconnect before result plus replacement succeeded. One forced reply, checkmate without a terminal search, four separately ranked promotions, zero samples; fixtures cover mate/ties/thresholds, terminal/reversible history, exact iteration, and cleanup ownership."
+    },
+    {
+      "id": "trainer-recovery",
+      "status": "passed",
+      "artifactIds": [
+        "trainer-recovery-viewport-d44c615ba7940769",
+        "trainer-recovery-viewport-943d94006d9b6526",
+        "trainer-recovery-viewport-1a0e6c5f8e7066bc",
+        "trainer-recovery-viewport-5f94d1122fd1a28e",
+        "trainer-recovery-viewport-27091cc24eadd467",
+        "trainer-recovery-viewport-0f29b52820d5d29d",
+        "trainer-recovery-viewport-c99392b2071b5b66",
+        "trainer-recovery-viewport-2ee93e3b9fd38801",
+        "trainer-recovery-viewport-2d2c13beb7481fa9",
+        "trainer-recovery-viewport-e7dbdc2856a3f95c",
+        "trainer-recovery-viewport-25e3e6e481c22b3f",
+        "trainer-recovery-viewport-028e1475f7fb79a9",
+        "trainer-recovery-viewport-506fd310c9ab4bba",
+        "trainer-recovery-viewport-65dcee6a59052672",
+        "trainer-recovery-viewport-6757eb214c6b8c46",
+        "trainer-recovery-sequence-cffd79ab29b101a0",
+        "trainer-recovery-sequence-78a53943916dbc46",
+        "trainer-recovery-log-39",
+        "trainer-recovery-log-41"
+      ],
+      "observed": "At both viewport sizes Submit, Cancel, Retry, Continue unscored, Undo and Leave were hittable before auto-scroll. Only selected details scroll. Controlled held transport tests beyond network abort show same-FEN stale success/progress/errors do not overwrite ranks or counts, one explicit skip and no score sample after errors, Undo retains restored skip/score once and drops abandoned branches, and reset/window close abort. Forced colors preserved both board tones."
+    },
+    {
+      "id": "trainer-release",
+      "status": "passed",
+      "artifactIds": [
+        "readiness-log",
+        "testing-only-log"
+      ],
+      "observed": "Imported unchanged independent readiness receipt; required PR CI succeeded on the exact tree and retained artifacts. GitHub provider metadata ties successful immutable Vercel Preview to the frozen commit. Anonymous Preview redirects to normal SSO; hosted runtime and manual GUI QA are pending. The verified optimized loopback build is bound only to 127.0.0.1. Production remains at the baseline and the PR is draft, unmerged, without auto-merge. Candidate visual approval follows this evidence freeze; this is not deployment acceptance."
+    }
+  ]
+}

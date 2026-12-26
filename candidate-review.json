@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "requestId": "chess-candidate-trainer",
+  "requestSha256": "fa2b483a89256ff7238e34f939ccabb9b0ecf84626789c28b4ddc6deb33a90d5",
+  "contractsSha256": "ac470799f09f01d75f863695a4df1b5177de59741611d209a5d9e729d9db33a9",
+  "reviewer": "chess_trainer_independent_review",
+  "authors": ["chess_trainer_worker"],
+  "reviewedAt": "2026-12-26T22:03:38.474Z",
+  "tree": "75a018e2d18d6945b6602f5851e3acf1c514c524",
+  "environment": "candidate",
+  "reportSha256": "c3ef68f4dd5cf537548d9844798b4bab90da820edc316420f320ac25cf5a8643",
+  "verdict": "approve",
+  "referenceComparison": "I opened the official elementary Code and Zorin 18 screenshots and compared them with the rendered XP windows and ordered journey/recovery frames. The trainer translates Code's stable work area and grouped navigation into an opaque board beside fixed utility tabs and actions. The softly rounded utility boundary recalls Zorin's compact control group, but dense rank/score rows are opaque, the loss colors encode chess meaning, and neither the desktop imagery nor XP chrome is replaced. The pink primary action and selection do not compete with piece contrast or the explicit labels. Feedback and Session remain separate from the blind task.",
+  "observations": [
+    {
+      "requirementId": "TRAIN-BLIND",
+      "note": "In an isolated browser on the pinned optimized loopback build, the White start had no submit or hint. After e4, I used the legal picker and board for Black, repeated a board pick, reordered, removed and re-added moves, checked that the board and zero analysis requests were unchanged, and saw the same order after Submit. I continued with an unsubmitted Nf6, submitted for White and then switched to Free both sides; live hints returned and followed play. I opened the matching journey sequence and independently reran the two edge browser cases: four distinct promotions remained blind, an underpromotion was playable, a one-reply position used one pick, and checkmate kept Session without a terminal search.",
+      "artifactIds": ["trainer-journey-viewport-f4412efdf4aa40bf", "trainer-journey-viewport-532b6c9a0a7d31d6", "trainer-journey-viewport-9091b8745869e17b", "trainer-journey-sequence-92c1dde1f0ec64fe", "trainer-browser-log", "trainer-edges-viewport-b1b81a3728bb50eb", "trainer-edges-viewport-f553c60c0bddf8e8", "trainer-edges-viewport-0e41a0d6f38ed89c", "trainer-edges-viewport-29566d4f5ddf6214", "trainer-edges-sequence-f40805245f7e539f", "trainer-edges-log-40"]
+    },
+    {
+      "requirementId": "TRAIN-ENGINE",
+      "note": "The Black e4 response was SSE; a repeated JSON request with the same payload agreed with the rendered depth 9 and top list, and the board UI showed the submitted off-list d5 at engine rank 7 with its own Black score and loss. The next request included Nf6 in its reversible replay. Against real HTTP I observed a Kiwipete think-stage stream, disconnected before the result, then obtained all 48 legal roots at depth 8 with an identical repeat. Reviewed fixed commands and exact-iteration validation; my 90 targeted Vitest tests included route, UCI queue/stop/drain/restart and client cleanup as well as gate negatives. On the held transport I independently observed elapsed indeterminate work, abort on Cancel and usable Retry/Continue with no count change. The inspected recovery sequence and browser log cover stale same-FEN output and Undo/reset/pagehide/close; controlled stop/retention tests and loopback HTTP do not establish instance routing or cleanup in protected Preview.",
+      "artifactIds": ["trainer-journey-viewport-b91b67da23a76b54", "trainer-journey-sequence-92c1dde1f0ec64fe", "trainer-browser-log", "trainer-edges-viewport-0e41a0d6f38ed89c", "trainer-edges-sequence-f40805245f7e539f", "quality-log", "trainer-edges-log-40", "trainer-recovery-viewport-c99392b2071b5b66", "trainer-recovery-viewport-d44c615ba7940769", "trainer-recovery-viewport-27091cc24eadd467", "trainer-recovery-sequence-cffd79ab29b101a0", "trainer-recovery-sequence-78a53943916dbc46", "trainer-recovery-log-39"]
+    },
+    {
+      "requirementId": "TRAIN-METRICS",
+      "note": "The Black feedback kept the human order, marked whose score it was, and separated score from loss. In my two-position session, all ten threshold rows had denominators 2 for First, 2 for Best and 10 for All; the inspected journey Session frame also separates exact engine-best discovery, order and coverage. The zero-sample and forced-mate frames show unavailable rates and labeled mate loss rather than pawns. I reviewed and reran metric fixtures for cutoff and signed mate ties, inclusive thresholds, and atomic scoring. On fresh narrow XP windows, Cancel left counts 0/0/0; explicit skip, continuation then Undo, and Undo past the skipped ply gave skip totals 1, 1, 0 without a scored sample. The retained recovery frames/log also show an earlier score surviving while the abandoned skip drops.",
+      "artifactIds": ["trainer-journey-viewport-b91b67da23a76b54", "trainer-journey-viewport-cb9994262ef2e951", "trainer-journey-sequence-92c1dde1f0ec64fe", "trainer-browser-log", "trainer-edges-viewport-7c8ed696100d2df6", "trainer-edges-viewport-0e41a0d6f38ed89c", "trainer-edges-viewport-29566d4f5ddf6214", "trainer-edges-sequence-f40805245f7e539f", "quality-log", "trainer-recovery-viewport-0f29b52820d5d29d", "trainer-recovery-viewport-65dcee6a59052672", "trainer-recovery-viewport-028e1475f7fb79a9", "trainer-recovery-viewport-2d2c13beb7481fa9", "trainer-recovery-sequence-cffd79ab29b101a0", "trainer-recovery-log-39"]
+    },
+    {
+      "requirementId": "TRAIN-WINDOW",
+      "note": "I verified real 1000×760 startup, maximize and restore and inspected the captured 822×594 drag resize. At independent fresh 390×844 and 320×640 touch-capable XP launches I hit-tested Start, then Submit, Cancel, Retry, Continue unscored, Undo and Leave in both the iframe and outer viewport before targeting them for any automatic scrolling. Recovery stayed tappable with Session scrolled to the end; primary/recovery hit boxes were 44 px tall, boards were 346 and 217 px across, neither document overflowed, and selected details alone scrolled. I used touch on the board and native keyboard tabbing, selecting, adding, reordering and removing on the picker/list. At 320×640 the details area is short during scoring, but the visible stage, elapsed time, Cancel, tabs and board remained clear. The solid/forced-colors frame preserves both square tones; Black loss labels in my normal render measured at least 4.98:1 on opaque rows. See the open, non-blocking keyboard focus polish finding.",
+      "artifactIds": ["trainer-journey-viewport-8736ff60f7a0fc84", "trainer-journey-viewport-2c7e236e38ee857e", "trainer-journey-viewport-5503aa0fcaaede84", "trainer-journey-sequence-92c1dde1f0ec64fe", "regressions-log", "trainer-recovery-viewport-e7dbdc2856a3f95c", "trainer-recovery-viewport-25e3e6e481c22b3f", "trainer-recovery-viewport-c99392b2071b5b66", "trainer-recovery-viewport-d44c615ba7940769", "trainer-recovery-viewport-943d94006d9b6526", "trainer-recovery-viewport-1a0e6c5f8e7066bc", "trainer-recovery-viewport-5f94d1122fd1a28e", "trainer-recovery-viewport-27091cc24eadd467", "trainer-recovery-sequence-cffd79ab29b101a0", "trainer-recovery-sequence-78a53943916dbc46", "trainer-recovery-log-39", "trainer-recovery-log-41"]
+    },
+    {
+      "requirementId": "TRAIN-TESTING",
+      "note": "Approved only the exact testing candidate and frozen loopback evidence. The developer-supplied report SHA-256 matched the finished bytes, and PR #81 and loopback identity matched commit 34573af9a13a60ac2049a2284097ab5f58ce624d and tree 75a018e2d18d6945b6602f5851e3acf1c514c524. I confirmed required Check run 52013357719 succeeded on attempt 1; its synthetic merge checkout ec134897d582e2543536f017fe7b26ad5f1bb9d8 has the same tree and retained CI artifact 17938152208. Provider metadata shows the successful immutable Preview for this commit, not Production; its anonymous identity endpoint redirected with HTTP 302 under existing SSO. Hosted identity/GUI/engine/SSE/disconnect behavior was not verified. The user's manual GUI QA and any production acceptance or authorization are separate and pending. The PR was draft, open, unmerged and had no auto-merge; the live production identity remained at 5232dbc66a129522f6a6be4249b86aed4f48b39a.",
+      "artifactIds": ["readiness-log", "testing-only-log"]
+    }
+  ],
+  "findings": [
+    {
+      "id": "TRAIN-R-SKIP-EVIDENCE",
+      "severity": "minor",
+      "status": "resolved",
+      "description": "Readiness requested explicit pre-scroll evidence for Continue unscored at both narrow XP sizes, plus skip and Undo accounting.",
+      "resolution": "The frozen recovery log and both narrow sequences include pre-scroll Retry and Continue unscored, and the 320 sequence shows one skip, retention on the restored ply and removal on the abandoned branch. Independent hit tests and a full skip/Undo at each fresh narrow viewport agreed."
+    },
+    {
+      "id": "TRAIN-C-KEYBOARD-ADD-FOCUS",
+      "severity": "minor",
+      "status": "open",
+      "description": "At 390×844 and 320×640, Enter on Add candidate makes the button disabled and briefly returns activeElement to the document body with no visible focus. Shift+Tab still reaches the visible legal picker directly, regular Tab after the final pick reaches the first reorder button, and the keyboard-only flow is completable. As polish, deliberately restore focus to the picker after an add or to Submit when the ranking becomes full."
+    }
+  ]
+}
