@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { join } from 'node:path'
-import { collectRecklessLines, type RecklessAnalysis } from './reckless'
+import { collectExactRootLines, collectRecklessLines, type RecklessAnalysis } from './reckless'
 import type { ReportEngineProgress } from './engine-progress'
 
 export const ENGINE_IDLE_MS = 2 * 60 * 60 * 1000
@@ -8,7 +8,8 @@ export const UCI_ENGINE_IDS = ['reckless-local', 'builtin-stockfish-18', 'builti
 export type UciEngineId = typeof UCI_ENGINE_IDS[number]
 export function isUciEngine(id: string): id is UciEngineId { return UCI_ENGINE_IDS.includes(id as UciEngineId) }
 
-export type EngineSearch = { fen: string; multiPv: number; moveTimeMs: number; skill?: number; history?: readonly string[]; onProgress?: ReportEngineProgress; signal?: AbortSignal; onCleanup?: (settled: Promise<void>) => void }
+type SearchBudget = { moveTimeMs: number; multiPv: number; nodes?: never } | { nodes: number; roots: ReadonlySet<string>; moveTimeMs?: never }
+export type EngineSearch = SearchBudget & { fen: string; skill?: number; history?: readonly string[]; historyBaseFen?: string; onProgress?: ReportEngineProgress; signal?: AbortSignal; onCleanup?: (settled: Promise<void>) => void }
 
 /** One serial UCI channel per selected engine. No process is created on import. */
 export class UciRuntime {
@@ -169,17 +170,21 @@ export class UciRuntime {
       'ucinewgame',
       'setoption name Threads value 1',
       'setoption name Hash value 32',
-      `setoption name MultiPV value ${request.multiPv}`,
+      `setoption name MultiPV value ${request.nodes === undefined ? request.multiPv : request.roots.size}`,
       `setoption name Skill Level value ${request.skill ?? 20}`,
       'isready',
     ], line => line === 'readyok', 5000, request.signal)
     request.signal?.throwIfAborted()
-    const position = request.history?.length ? `position startpos moves ${request.history.join(' ')}` : `position fen ${request.fen}`
+    const position = request.history?.length
+      ? `position ${request.historyBaseFen ? `fen ${request.historyBaseFen}` : 'startpos'} moves ${request.history.join(' ')}`
+      : `position fen ${request.fen}`
+    const go = request.nodes === undefined ? `go movetime ${request.moveTimeMs}` : `go nodes ${request.nodes}`
+    const searchTimeoutMs = (request.moveTimeMs ?? 0) + 10_000
     const searchStarted = Date.now()
     let lastReport = 0
     report({ stage: 'thinking', message: 'Analyzing the position' })
     request.signal?.throwIfAborted()
-    const raw = await this.exchange([position, `go movetime ${request.moveTimeMs}`], line => line.startsWith('bestmove '), request.moveTimeMs + 10_000, request.signal, line => {
+    const raw = await this.exchange([position, go], line => line.startsWith('bestmove '), searchTimeoutMs, request.signal, line => {
       const depth = /\bdepth (\d+)/.exec(line)
       if (!depth || Date.now() - lastReport < 150) return
       lastReport = Date.now()
@@ -188,7 +193,7 @@ export class UciRuntime {
     }, true)
     request.signal?.throwIfAborted()
     const bestMove = /^bestmove\s+(\S+)/.exec(raw.at(-1) ?? '')?.[1] ?? ''
-    const lines = collectRecklessLines(raw)
+    const lines = request.nodes === undefined ? collectRecklessLines(raw) : collectExactRootLines(raw, request.roots)
     if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(bestMove)) throw new Error(`${this.id} returned no legal best move`)
     return { bestMove, lines, durationMs: Date.now() - searchStarted }
   }

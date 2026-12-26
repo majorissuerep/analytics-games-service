@@ -23,6 +23,9 @@ import {
 import { EvaluationBar } from './EvaluationBar'
 import { ModelSubmissionPanel } from './ModelSubmissionPanel'
 import { ModelArena } from './ModelArena'
+import { CandidateTrainerPanel, CandidateTrainerProgress, CandidateTrainerSession } from './CandidateTrainer'
+import { useCandidateTrainer } from './use-candidate-trainer'
+import { TRAINER_ENGINE_LABEL } from '../trainer'
 import {
   BUILTIN_STYLED_OPENING,
   BUILTIN_STYLED_OPENING_MODEL,
@@ -42,9 +45,10 @@ import {
 import { formatCp, formatMoveLoss, lineQualityColor, MOVE_QUALITY_GRADIENT, MOVE_QUALITY_STOPS, type PresentedLine } from '@/lib/engine/reckless-presentation'
 import './chess.css'
 
-type Mode = 'setup' | 'bot' | 'local' | 'online'
+type Mode = 'setup' | 'bot' | 'local' | 'online' | 'trainer'
+type LocalMode = 'bot' | 'local' | 'trainer'
 type SetupMode = 'bot' | 'online' | 'local' | 'arena' | 'models'
-type EngineControl = 'auto' | 'pick' | 'free'
+type EngineControl = 'auto' | 'pick' | 'free' | 'trainer'
 type OnlineAction = 'create' | 'join'
 type PendingPromotion = { from: Square; to: Square } | null
 type ModelOption = { revisionId: string; displayName: string; runtimeId: string }
@@ -94,7 +98,7 @@ const illegalStyle: CSSProperties = {
 export function ChessGame() {
   useAppReady()
   const [mode, setMode] = useState<Mode>('setup')
-  const [utilitySection, setUtilitySection] = useState<'analysis' | 'moves'>('analysis')
+  const [utilitySection, setUtilitySection] = useState<'analysis' | 'moves' | 'session'>('analysis')
   const [setupMode, setSetupMode] = useState<SetupMode>('bot')
   const [onlineAction, setOnlineAction] = useState<OnlineAction>('create')
   const [colorChoice, setColorChoice] = useState<ChessColorChoice>('white')
@@ -190,10 +194,13 @@ export function ChessGame() {
 
   const fen = mode === 'online' && online ? online.fen : localFen
   const chess = useMemo(() => new Chess(fen), [fen])
+  const trainerMode = mode === 'trainer'
+  const trainerSetup = setupMode === 'bot' && engineControl === 'trainer'
+  const trainer = useCandidateTrainer(trainerMode, chess, localHistory.length, Boolean(localResult))
   const onlineColor: Color | null = online?.whiteId === playerId ? 'w' : online?.blackId === playerId ? 'b' : null
   const orientation: Color = mode === 'online'
     ? onlineColor ?? (colorChoice === 'black' ? 'b' : 'w')
-    : mode === 'bot' ? humanColor : colorChoice === 'black' ? 'b' : 'w'
+    : mode === 'bot' || trainerMode ? humanColor : colorChoice === 'black' ? 'b' : 'w'
   const legalMoves = useMemo(
     () => selected ? chess.moves({ square: selected, verbose: true }) : [],
     [chess, selected],
@@ -432,6 +439,10 @@ export function ChessGame() {
   function resetToSetup() {
     roomClient.clear()
     clearAnalysisState()
+    if (trainerMode) {
+      trainer.changePosition(0)
+      setUtilitySection('analysis')
+    }
     setUndoStack([])
     setLocalFen(new Chess().fen())
     setLocalPgn('')
@@ -448,8 +459,12 @@ export function ChessGame() {
     setEvaluationError('')
   }
 
-  function startLocal(nextMode: 'bot' | 'local') {
-    const nextHumanColor = nextMode === 'bot' ? chosenColor(colorChoice) : colorChoice === 'black' ? 'b' : 'w'
+  function startLocal(nextMode: LocalMode) {
+    const nextHumanColor = nextMode !== 'local' ? chosenColor(colorChoice) : colorChoice === 'black' ? 'b' : 'w'
+    if (nextMode === 'trainer') {
+      trainer.changePosition(0)
+      setUtilitySection('analysis')
+    }
     setHumanColor(nextHumanColor)
     setActiveStyledRepertoireId(repertoireForModelColor(effectiveStyledRepertoireId, nextHumanColor))
     clearAnalysisState()
@@ -487,7 +502,29 @@ export function ChessGame() {
     setSuggestionBalance('')
   }
 
+  function scoreTrainer() {
+    const reversible = Number(localFen.split(' ')[4])
+    const startFen = reversible > 0 ? undoStack.at(-reversible)?.fen : undefined
+    setSelected(null)
+    setUtilitySection('analysis')
+    void trainer.score(startFen ? { startFen, moves: localHistory.slice(-reversible) } : undefined)
+  }
+
   async function commitMove(from: Square, to: Square, piece: 'q' | 'r' | 'b' | 'n' = 'q') {
+    if (trainerMode) {
+      const move = trainer.legal.find(move => move.from === from && move.to === to && (!move.promotion || move.promotion === piece))
+      if (!move) return false
+      if (trainer.phase === 'blind') {
+        trainer.add(move.lan)
+        setSelected(null)
+        setUtilitySection('analysis')
+        return false // A board candidate is not a game move; snap a dragged piece back.
+      }
+      if (!trainer.canPlay || !applyMove({ from, to }, piece)) return false
+      trainer.changePosition(localHistory.length + 1)
+      setUtilitySection('analysis')
+      return true
+    }
     if (mode === 'online') {
       if (!online || online.phase !== 'active' || onlineColor !== chess.turn()) return false
       await roomClient.dispatch({ type: 'chess.move', from, to, promotion: piece })
@@ -516,19 +553,25 @@ export function ChessGame() {
     return applyMove({ from, to }, piece)
   }
 
+  function playTrainerUci(uci: string) {
+    const move = trainer.legal.find(move => move.lan === uci)
+    if (move && trainer.canPlay) void commitMove(move.from, move.to, move.promotion as EngineMove['promotion'])
+  }
+
   function requestMove(from: Square, to: Square) {
     const piece = chess.get(from)
     if (piece?.type === 'p' && (to.endsWith('8') || to.endsWith('1'))) {
       setPromotion({ from, to })
-      return true
+    } else {
+      void commitMove(from, to)
     }
-    void commitMove(from, to)
-    return true
+    return !(trainerMode && trainer.phase === 'blind')
   }
 
   function canControl(square: Square) {
     const piece = chess.get(square)
     if (!piece || piece.color !== chess.turn() || localResult) return false
+    if (trainerMode) return trainer.canPlay || trainer.canAdd
     if (mode === 'local') return true
     if (mode === 'bot') {
       if (engineControl === 'free') return true
@@ -573,7 +616,7 @@ export function ChessGame() {
   }
 
   function undoMove() {
-    // In auto mode a full move pair is rolled back; in pick/free every move is
+    // In auto mode a full move pair is rolled back; in other local modes every move is
     // an independent human action, so one ply is enough. The restore point is
     // the snapshot taken `required` pushes ago — the position before the move(s)
     // being undone; using the wrong index silently skips an extra ply.
@@ -581,6 +624,10 @@ export function ChessGame() {
     if (mode === 'online' || undoStack.length < required) return
     clearAnalysisState()
     const restore = undoStack[undoStack.length - required] ?? { fen: new Chess().fen(), pgn: '', history: [] as string[] }
+    if (trainerMode) {
+      trainer.changePosition(restore.history.length)
+      setUtilitySection('analysis')
+    }
     setUndoStack(undoStack.slice(0, undoStack.length - required))
     setLocalFen(restore.fen)
     setLocalPgn(restore.pgn)
@@ -669,8 +716,8 @@ export function ChessGame() {
 
   return (
     <main className="app-surface chess-app">
-      <header className="chess-toolbar">
-        <div><span className="chess-mark">♞</span><strong>Chess</strong><span className="chess-engine-name">{mode === 'bot' && (engineControl === 'auto' ? opponentName : engineControl === 'pick' ? `${opponentName} · your pick` : `${opponentName} · hints`)}</span></div>
+      <header className={`chess-toolbar${trainerMode ? ' chess-toolbar--trainer' : ''}`}>
+        <div><span className="chess-mark">♞</span><strong>Chess</strong><span className="chess-engine-name">{trainerMode ? 'Candidate trainer' : mode === 'bot' && (engineControl === 'auto' ? opponentName : engineControl === 'pick' ? `${opponentName} · your pick` : `${opponentName} · hints`)}</span></div>
         <div>
           <button
             type="button"
@@ -695,7 +742,7 @@ export function ChessGame() {
           </nav>
           <div className="chess-setup-details" data-scroll-owner="chess-setup-details" aria-label="Selected section details">
           {setupMode === 'arena' ? <ModelArena models={modelOptions} /> : setupMode === 'models' ? <ModelSubmissionPanel initiallyOpen /> : <div className="chess-setup-panel">
-            <div className="chess-choice-row"><span>Play as</span><div className="chess-segmented">{(['white', 'random', 'black'] as const).map((color) => <button key={color} aria-pressed={colorChoice === color} className={colorChoice === color ? 'selected' : ''} onClick={() => setColorChoice(color)}>{color === 'white' ? '○ White' : color === 'black' ? '● Black' : '◐ Random'}</button>)}</div></div>
+            <div className="chess-choice-row"><span>{trainerSetup ? 'Board faces' : 'Play as'}</span><div className="chess-segmented">{(['white', 'random', 'black'] as const).map((color) => <button key={color} aria-pressed={colorChoice === color} className={colorChoice === color ? 'selected' : ''} onClick={() => setColorChoice(color)}>{color === 'white' ? '○ White' : color === 'black' ? '● Black' : '◐ Random'}</button>)}</div></div>
 
             {setupMode === 'bot' && <>
               <div className="chess-field">
@@ -704,9 +751,11 @@ export function ChessGame() {
                   <button aria-pressed={engineControl === 'auto'} className={engineControl === 'auto' ? 'selected' : ''} onClick={() => { clearAnalysisState(); setEngineControl('auto') }}>Opponent plays</button>
                   <button aria-pressed={engineControl === 'pick'} className={engineControl === 'pick' ? 'selected' : ''} onClick={() => { clearAnalysisState(); setEngineControl('pick'); if (!['builtin-stockfish-18', 'builtin-stockfish-19', RECKLESS_LOCAL].includes(modelRevision)) setModelRevision(RECKLESS_LOCAL) }}>I pick opponent moves</button>
                   <button aria-pressed={engineControl === 'free'} className={engineControl === 'free' ? 'selected' : ''} onClick={() => { clearAnalysisState(); setEngineControl('free'); if (!['builtin-stockfish-18', 'builtin-stockfish-19', RECKLESS_LOCAL].includes(modelRevision)) setModelRevision(RECKLESS_LOCAL) }}>Free both sides</button>
+                  <button aria-pressed={trainerSetup} className={trainerSetup ? 'selected' : ''} onClick={() => setEngineControl('trainer')}>Candidate trainer</button>
                 </div>
-                <small>{engineControl === 'auto' ? 'The chosen opponent answers on its turn.' : engineControl === 'pick' ? 'The selected engine ranks every position; you play the opponent side by choosing from its top moves.' : 'Move both sides freely — the ranked engine list is a live hint, not a limit.'}</small>
+                <small>{trainerSetup ? `Play both sides. Open as White, then rank up to five legal replies each turn before ${TRAINER_ENGINE_LABEL} reveals its scores.` : engineControl === 'auto' ? 'The chosen opponent answers on its turn.' : engineControl === 'pick' ? 'The selected engine ranks every position; you play the opponent side by choosing from its top moves.' : 'Move both sides freely — the ranked engine list is a live hint, not a limit.'}</small>
               </div>
+              {!trainerSetup && <>
               <div className="chess-field"><label htmlFor="opponent-model">{engineControl === 'auto' ? 'Opponent model' : 'Analysis engine'}</label><select id="opponent-model" value={modelRevision} onChange={event => { clearAnalysisState(); setModelRevision(event.target.value) }}>{modelOptions.filter(model => engineControl === 'auto' || ['builtin-stockfish-18', 'builtin-stockfish-19', RECKLESS_LOCAL].includes(model.revisionId)).map(model => <option key={model.revisionId} value={model.revisionId}>{model.displayName}</option>)}</select><small>Loads only the selected engine.</small></div>
               {engineControl === 'auto' && <>
                 {modelRevision !== RECKLESS_LOCAL && !stockfishEngineIdForRevision(modelRevision) && <div className="chess-field"><label htmlFor="model-move-time">Custom model move time</label><select id="model-move-time" value={modelMoveTimeMs} onChange={(event) => { clearAnalysisState(); setModelMoveTimeMs(Number(event.target.value)) }}>{[250, 500, 1000, 2000, 3000].map((ms) => <option key={ms} value={ms}>{ms >= 1000 ? `${ms / 1000} second per move` : `${ms} ms per move`}</option>)}</select><small>How long a custom model may think on each of its turns.</small></div>}
@@ -717,7 +766,8 @@ export function ChessGame() {
                 <div className="chess-field"><label htmlFor="rethink-ms">Engine think time</label><select id="rethink-ms" value={rethinkMs} onChange={(event) => { clearAnalysisState(); setRethinkMs(Number(event.target.value)) }}>{[200, 400, 600, 1000, 2000, 3000].map((ms) => <option key={ms} value={ms}>{ms >= 1000 ? `${ms / 1000} second per move` : `${ms} ms per move`}</option>)}</select><small>How long the engine searches before presenting its lines. Short times keep the hints instant.</small></div>
                 {engineControl === 'pick' && <div className="chess-field"><label htmlFor="hint-lines">Candidate moves</label><select id="hint-lines" value={hintLines} onChange={(event) => { clearAnalysisState(); setHintLines(Number(event.target.value)) }}>{[5, 10, 15, 20].map((count) => <option key={count} value={count}>{count} lines</option>)}</select><small>How many ranked candidates the engine shows for the engine side.</small></div>}
               </>}
-              <button className="chess-primary" onClick={() => startLocal('bot')}>{engineControl === 'auto' ? `Play ${opponentName}` : engineControl === 'pick' ? 'Play both sides · pick engine moves' : 'Play both sides · free moves'}</button>
+              </>}
+              <button className="chess-primary" onClick={() => startLocal(trainerSetup ? 'trainer' : 'bot')}>{trainerSetup ? 'Start candidate trainer' : engineControl === 'auto' ? `Play ${opponentName}` : engineControl === 'pick' ? 'Play both sides · pick engine moves' : 'Play both sides · free moves'}</button>
             </>}
 
             {setupMode === 'local' && <><p className="chess-explainer">Take turns on this device. The board stays oriented to your selected side and all legal chess rules apply. You can undo any number of moves.</p><button className="chess-primary" onClick={() => startLocal('local')}>Start pass-and-play</button></>}
@@ -746,12 +796,12 @@ export function ChessGame() {
             {roomClient.activity && <LoadingState label={roomClient.activity} />}
             {(notice || roomClient.error) && <p className="chess-notice" role="alert">{notice || roomClient.error?.message}</p>}
           </div>}
-          {modelsLoading && <LoadingState scope="inline" label="Loading available chess models" />}
-          {modelsError && <p role="alert">{modelsError} <button onClick={() => { setModelsLoading(true); setModelsError(''); setModelsRetry(value => value + 1) }}>Retry models</button></p>}
+          {!trainerSetup && modelsLoading && <LoadingState scope="inline" label="Loading available chess models" />}
+          {!trainerSetup && modelsError && <p role="alert">{modelsError} <button onClick={() => { setModelsLoading(true); setModelsError(''); setModelsRetry(value => value + 1) }}>Retry models</button></p>}
           </div>
         </section>
       ) : (
-        <section className="chess-game-layout">
+        <section className={`chess-game-layout${trainerMode ? ' chess-trainer-layout' : ''}`}>
           <div className="chess-board-stage"><div className="chess-board-wrap" aria-label="Chess board" onMouseOver={(event) => {
             if (!hintsVisible) return
             const squareId = (event.target as HTMLElement).closest('[id^="analytics-chess-board-square-"]')?.id ?? ''
@@ -781,10 +831,13 @@ export function ChessGame() {
             }} />
           </div></div>
           <aside className="chess-sidebar">
-            <div className="chess-status"><span className={`turn-dot ${chess.turn() === 'w' ? 'white' : 'black'}`} /><div><small>{mode === 'bot' ? engineControl === 'auto' ? `You are ${humanColor === 'w' ? 'White' : 'Black'}` : engineControl === 'pick' ? 'Both sides · engine side manual' : 'Both sides · free moves' : mode === 'local' ? 'Pass and play' : onlineColor ? `You are ${onlineColor === 'w' ? 'White' : 'Black'}` : 'Online game'}</small><h2>{status}</h2></div></div>
-            <nav className="chess-utility-tabs" aria-label="Game details"><button aria-pressed={utilitySection === 'analysis'} onClick={() => setUtilitySection('analysis')}>{hintsVisible ? 'Analysis' : 'Game'}</button><button aria-pressed={utilitySection === 'moves'} onClick={() => setUtilitySection('moves')}>Moves</button></nav>
-            <div className="chess-utility-details" data-scroll-owner="chess-utility-details" aria-label="Selected game details">
+            <div className="chess-status"><span className={`turn-dot ${chess.turn() === 'w' ? 'white' : 'black'}`} /><div><small>{trainerMode ? 'Trainer · both sides' : mode === 'bot' ? engineControl === 'auto' ? `You are ${humanColor === 'w' ? 'White' : 'Black'}` : engineControl === 'pick' ? 'Both sides · engine side manual' : 'Both sides · free moves' : mode === 'local' ? 'Pass and play' : onlineColor ? `You are ${onlineColor === 'w' ? 'White' : 'Black'}` : 'Online game'}</small><h2>{status}</h2></div></div>
+            <nav className="chess-utility-tabs" aria-label="Game details"><button aria-pressed={utilitySection === 'analysis'} onClick={() => setUtilitySection('analysis')}>{trainerMode ? 'Ranking' : hintsVisible ? 'Analysis' : 'Game'}</button>{trainerMode && <button aria-pressed={utilitySection === 'session'} onClick={() => setUtilitySection('session')}>Session</button>}<button aria-pressed={utilitySection === 'moves'} onClick={() => setUtilitySection('moves')}>Moves</button></nav>
+            {trainerMode && <CandidateTrainerProgress trainer={trainer} />}
+            <div key={trainerMode ? `${localHistory.length}:${trainer.phase}:${utilitySection}` : 'game'} className="chess-utility-details" data-scroll-owner="chess-utility-details" aria-label="Selected game details">
+            {trainerMode && utilitySection === 'session' && <CandidateTrainerSession records={trainer.records} />}
             <div hidden={utilitySection !== 'analysis'}>
+            {trainerMode && <CandidateTrainerPanel trainer={trainer} play={playTrainerUci} />}
             {mode === 'bot' && <div className="chess-opponent"><span>{engineControl === 'auto' ? '♞' : engineControl === 'pick' ? '☞' : '♘'}</span><div><b>{engineControl === 'auto' ? opponentName : opponentName}</b><small>{engineControl === 'auto' ? stockfishEngineIdForRevision(modelRevision) ? `${level.label} · Skill ${level.skill}/20` : modelRevision === RECKLESS_LOCAL ? `Local engine · ${rethinkMs >= 1000 ? `${rethinkMs / 1000}s` : `${rethinkMs}ms`} think` : 'Custom model' : engineControl === 'pick' ? `Pick from ${hintLines} ranked moves` : `Live hints · ${hintLines} lines · ${rethinkMs >= 1000 ? `${rethinkMs / 1000}s` : `${rethinkMs}ms`}`}</small></div></div>}
             {enginePending && <div className="chess-engine-loading"><LoadingState key={`${localFen}:${modelRevision}:${engineRetry}:${rethinkMs}:${hintLines}`} label={`${opponentName}: ${engineProgress?.message ?? 'Connecting to engine'}`} detail={engineProgress?.detail} /></div>}
             {engineError && <p className="chess-notice" role="alert">{engineError}</p>}
@@ -818,6 +871,12 @@ export function ChessGame() {
             </div><div hidden={utilitySection !== 'moves'} className="chess-moves"><h3>Move history</h3><div>{mode === 'online' ? online?.pgn || 'Moves will appear here.' : localPgn || 'Moves will appear here.'}</div></div>
             </div>
             <div className="chess-actions">
+              {trainerMode && !trainer.canPlay && trainer.phase !== 'finished' && <button
+                className={trainer.phase === 'blind' ? 'chess-trainer-submit' : undefined}
+                disabled={trainer.phase === 'blind' && !trainer.canSubmit}
+                onClick={trainer.phase === 'scoring' ? () => { trainer.cancel(); setUtilitySection('analysis') } : scoreTrainer}
+              >{trainer.phase === 'blind' ? 'Submit ranking' : trainer.phase === 'scoring' ? 'Cancel scoring' : 'Retry scoring'}</button>}
+              {trainerMode && trainer.phase === 'failed' && <button onClick={() => { trainer.skip(); setUtilitySection('analysis') }}>Continue unscored</button>}
               {enginePending && <button onClick={() => engineAbortRef.current?.abort()}>Cancel</button>}
               {evaluationPending && <button onClick={() => { evaluationAbortRef.current?.abort(); setEvaluationProgress(null); setEvaluationError('Engine request stopped. Retry when ready.') }}>Cancel evaluation</button>}
               {engineError && <button onClick={() => { clearAnalysisState(); setEngineRetry(value => value + 1) }}>Retry</button>}
@@ -832,7 +891,7 @@ export function ChessGame() {
 
       {promotion && <div className="promotion-backdrop" role="dialog" aria-modal="true" aria-label="Choose promotion piece"><div className="promotion-card"><h2>Promote pawn</h2><p>Choose a piece.</p><div>{(['q', 'r', 'b', 'n'] as const).map((piece) => <button key={piece} onClick={() => { void commitMove(promotion.from, promotion.to, piece); setPromotion(null) }}>{piece === 'q' ? '♛ Queen' : piece === 'r' ? '♜ Rook' : piece === 'b' ? '♝ Bishop' : '♞ Knight'}</button>)}</div><button onClick={() => setPromotion(null)}>Cancel</button></div></div>}
 
-      {outcome && <GameOverDialog outcome={outcome} isMultiplayer={isMultiplayer} onlinePhase={online?.phase} isHost={roomClient.room?.hostId === playerId} mode={mode} onRematch={() => void roomClient.dispatch({ type: 'chess.rematch' })} onPlayAgain={() => startLocal(mode as 'bot' | 'local')} onNewGame={resetToSetup} />}
+      {outcome && !trainerMode && <GameOverDialog outcome={outcome} isMultiplayer={isMultiplayer} onlinePhase={online?.phase} isHost={roomClient.room?.hostId === playerId} mode={mode} onRematch={() => void roomClient.dispatch({ type: 'chess.rematch' })} onPlayAgain={() => startLocal(mode as 'bot' | 'local')} onNewGame={resetToSetup} />}
     </main>
   )
 }

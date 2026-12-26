@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "id": "chess-candidate-trainer",
+  "title": "Train blind candidate selection while playing both sides",
+  "source": {
+    "date": "2026-12-26",
+    "requestor": "user",
+    "summary": "Preserve Free both sides; add a testing-only trainer that scores the player's ranked candidates and shows session distributions. The user must manually verify the testing build before any production promotion."
+  },
+  "baseline": {
+    "commit": "5232dbc66a129522f6a6be4249b86aed4f48b39a",
+    "url": "https://analytics-games-service.vercel.app"
+  },
+  "scope": ["chess", "process"],
+  "outOfScope": [
+    "Any production deployment or merge, enabling auto-merge, or weakening Preview protection",
+    "Replacing the Free both sides live-hint workflow or changing other Chess modes",
+    "Saved accounts, cross-session scores, analytics events for candidate submissions, and configurable training engines"
+  ],
+  "references": [
+    {
+      "url": "https://elementary.io/images/screenshots/code.png",
+      "adopt": "Anchored navigation and separate stable task and utility surfaces",
+      "reject": "A second editing workspace or replacing the Windows XP chrome"
+    },
+    {
+      "url": "https://assets.zorincdn.com/zorin.com/images/home/hero/18.png",
+      "adopt": "A soft rounded boundary around a compact set of controls; keep dense data opaque",
+      "reject": "Wallpaper treatment, copied shell assets or decorative content above the task"
+    },
+    {
+      "url": "https://developer.gnome.org/hig/principles.html",
+      "adopt": "Progressively disclose metrics after the blind task instead of filling the board with feedback",
+      "reject": "Making the common ranking and submit controls discoverable only through another panel"
+    },
+    {
+      "url": "https://github.com/official-stockfish/Stockfish/blob/master/src/engine.cpp",
+      "adopt": "One node-limited full-root MultiPV search; compare exact scores from the same completed iteration",
+      "reject": "Unrestricted bestmove compared against differently budgeted or opponent-perspective child searches"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "TRAIN-BLIND",
+      "app": "chess",
+      "title": "Rank blind, then play any legal continuation",
+      "expected": "The distinct Candidate trainer mode opens at the ordinary starting board with no ranking or engine request. A ranking begins immediately after White's opening move, for Black, and after every accepted nonterminal move the next side-to-move ranks min(5, legal moves) distinct legal candidates, including promotion choices. Adding/reordering/removing never plays a move. Submit locks the complete list before any scoring request, evaluation, rank, arrow or hint can be revealed. After feedback or an explicit unscored recovery, any legal continuation is playable, on either side. The trainer handles a forced short list and a finished position without requiring impossible submissions. Free both sides is unchanged.",
+      "proof": "dynamic",
+      "severity": "major",
+      "scenarios": ["trainer-journey", "trainer-edges"]
+    },
+    {
+      "id": "TRAIN-ENGINE",
+      "app": "chess",
+      "title": "Comparable scores and owned, recoverable work",
+      "expected": "Stockfish 18 Lite searches all legal root moves together with fixed full skill, one thread, and 200,000 nodes within bounded runtime/client waits. Only a complete same-depth iteration of exact legal scores is accepted, in current side-to-move perspective, even for candidates outside the top five. Preserve the reversible position history for engine repetition handling. Invalid or incomplete responses fail the whole submission, not a partial count. The trainer uses the existing /api/chess/analyse SSE/JSON transport, Vercel disconnect opt-in, and Next after retention through shared UCI queue removal or stop/drain; it does not introduce a separate worker. Cancel, Undo, reset, page hide and close abort pending work; late output and identical-FEN replacement cannot change the current draft or counts. Scoped stage/elapsed/error feedback and anchored Retry or Continue unscored retain the submitted order. Existing engine paths and other players' work are unaffected.",
+      "proof": "dynamic",
+      "severity": "major",
+      "scenarios": ["trainer-journey", "trainer-edges", "trainer-recovery"]
+    },
+    {
+      "id": "TRAIN-METRICS",
+      "app": "chess",
+      "title": "Interpretable feedback and countable session distributions",
+      "expected": "Per position show original human order, engine top list and score/loss for each submitted move. Aggregate mean NDCG@5 (linear rank relevance, descending gains with zero off the engine list), mean recall@5 over min(5, legal moves), exact best-move discovery in the submitted set, and first-pick/best-of-list/every-candidate cumulative hits at each inclusive threshold 0.1–1.0 pawns. Display hit counts and denominators (positions for first/best; submitted moves for all) and scored/unscored position counts. With no scored positions, rates/averages are unavailable, not 0% or NaN. Use the completed engine iteration order to break equal score ranks, including the top-five cutoff; NDCG/recall/discovery follow those returned ranks. Equal scores including identical mate distances count as exact loss ties, not additional exact engine-first discoveries. A forced win outranks a pawn score, which outranks being mated; faster wins and slower losses are better. Other mate changes are labeled, count as threshold misses and never invent pawn values. A skip counts once only when the player explicitly chooses Continue unscored after Cancel or failure; neither event itself records a skip. Undo removes observations from abandoned plies. At the restored ply, a previously revealed grade or explicit skip is retained exactly once and continuation remains playable; a previously unscored, unskipped position starts a fresh blind draft with no engine result. New sessions reset counts.",
+      "proof": "dynamic",
+      "severity": "major",
+      "scenarios": ["trainer-journey", "trainer-edges", "trainer-recovery"]
+    },
+    {
+      "id": "TRAIN-WINDOW",
+      "app": "chess",
+      "title": "Playable and inspectable in the actual Chess window",
+      "expected": "Requested 1000×760 XP window and constrained 390×844 and 320×640 viewports keep a readable board, tabs, and reachable Submit/recovery/Undo/Leave before automatic scroll. The selected-details pane alone scrolls long rankings, history and metrics; there is no horizontal or document overflow. Keyboard/touch alternatives exist for picking, reordering and continuing. Keep the existing Prism palette, opaque dense content, and reduced-motion/transparency and forced-color behavior.",
+      "proof": "dynamic",
+      "severity": "major",
+      "scenarios": ["trainer-journey", "trainer-recovery"]
+    },
+    {
+      "id": "TRAIN-TESTING",
+      "app": "process",
+      "title": "Testing-only handoff and evidence",
+      "expected": "Independently gate request readiness and review exact candidate evidence with required CI. Deploy a separate feature revision only to Vercel Preview, keep existing SSO, and identify the immutable deployment URL/commit. Provide the same production build at an isolated loopback URL for manual QA if SSO is unavailable. Record what was independently tested on which build, and leave the PR unmerged and production untouched pending the user's manual GUI QA and separate authorization. No report infers Preview runtime acceptance from build metadata or local testing.",
+      "proof": "process",
+      "severity": "major",
+      "scenarios": ["trainer-release"]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "trainer-journey",
+      "app": "chess",
+      "viewport": {"width": 1280, "height": 900},
+      "window": "requested1000x760 then maximized and restored, actual XP frame",
+      "initialState": "Select Candidate trainer from Chess setup; real fixed Stockfish budget",
+      "actions": ["Play e4 as White; rank five Black moves via board and legal move selector, reject a duplicate, reorder and verify the board and pre-submit UI are unchanged", "Submit, inspect both lists and the loss for a legal off-list move; choose an unsubmitted move to continue", "Do another ranked turn for White; inspect session counts and all ten threshold rows, maximize and restore, then reconfirm ordinary Free both sides with live hints"],
+      "expected": ["No requests or spoilers before submit; the original order is used and no candidate is auto-played", "Real engine identifies a legal coherent top list and scores every selected candidate from the correct side", "Session totals agree with both positions; board, tabs, key controls and detail scroll remain usable"],
+      "artifacts": ["viewport", "sequence", "log"],
+      "critical": true
+    },
+    {
+      "id": "trainer-edges",
+      "app": "chess",
+      "viewport": {"width": 1280, "height": 900},
+      "window": "engine/ranking fixtures and actual XP frame",
+      "initialState": "Known cp/mate comparisons, promotions, forced replies and checkmate/draw lines",
+      "actions": ["Grade known rankings with length <5, cutoff ties, off-list candidates, exact threshold boundaries and mixed mate outcomes", "Against real Stockfish assert a position with many more than five legal moves returns each exact root score at a single completed depth; assert the fixed commands, Black-side scores, complete-depth selection, and invalid/terminal rejection in controlled tests", "Play a line with fewer than five legal replies and a terminal game position; confirm that zero-sample averages and hit rates are unavailable"],
+      "expected": ["Every metric denominator, count and pawn boundary is correct without mate conversion", "No capped top-list truncation of off-list scores or mixing of depths", "Short positions require only their legal choices; terminal positions show the outcome and preserve the session without a request"],
+      "artifacts": ["viewport", "sequence", "log"],
+      "critical": true
+    },
+    {
+      "id": "trainer-recovery",
+      "app": "chess",
+      "viewport": {"width": 390, "height": 844},
+      "window": "actual XP frame constrained to 390x844 and 320x640",
+      "initialState": "A complete blind submission with held/failed engine response",
+      "actions": ["At both 390×844 and 320×640, hit-test enabled Submit, Cancel, Retry, Undo and Leave before any action auto-scroll; observe indeterminate scoring. Cancel, deliver a stale result, retry the identical position, inject failure, retry then score", "Inspect draft and counts after failed attempts; undo/reset/revisit and close with work pending. Prove signal forwarding, queued removal, UCI stop/bestmove drain or bounded restart, and retained cleanup for the trainer search with controlled runtime tests; also observe abort/replacement against the real HTTP route without claiming same-instance Preview routing", "Navigate session/details and rank by keyboard and touch at small sizes with motion/material overrides"],
+      "expected": ["Stage and elapsed time are visible; recovery preserves the exact submitted order and does not inflate counts", "Selected detail alone scrolls; primary and recovery controls are hittable and the board is readable", "A new generation excludes stale success, progress and errors and abandoned moves leave no stats"],
+      "artifacts": ["viewport", "sequence", "log"],
+      "critical": true
+    },
+    {
+      "id": "trainer-release",
+      "app": "process",
+      "viewport": {"width": 1280, "height": 900},
+      "window": "frozen testing build and protected Vercel Preview",
+      "initialState": "Approved request and feature-only PR",
+      "actions": ["Run contract negative fixtures, required CI and exact-tree candidate review with retained artifacts", "Confirm Preview deployment type and revision, then hand off Preview and loopback URLs with manual QA steps", "Verify production identity has not been changed by this work"],
+      "expected": ["Only testing is deployed; no production gate approval or merge implied", "Any blocked Preview or user manual tests remain explicitly pending"],
+      "artifacts": ["log"],
+      "critical": true
+    }
+  ],
+  "risks": [
+    {"risk": "A truncated search or separate forced search could distort scores and ranking", "resolution": "Accept only a complete exact iteration covering every legal move; fixed Stockfish and node budget; an incomplete search is recoverable and unscored."},
+    {"risk": "Users might confuse position score, pawn loss, and a change in mate", "resolution": "Explicit side-to-move score, loss from the same best root line, qualitative mate labels and documented counting conventions."},
+    {"risk": "Normal Vercel SSO may block worker verification or the user's browser", "resolution": "Use the provider's immutable protected Preview link without a bypass; retain the same-commit production build on loopback for local QA and do not conflate the evidence."},
+    {"risk": "Five rank controls or long session data may hide primary actions in a narrow XP window", "resolution": "Keep primary/recovery actions anchored, let only selected details scroll, test hittability before auto-scrolling, and inspect actual viewport captures."}
+  ],
+  "rollout": {
+    "target": "Vercel Preview only",
+    "requiredGates": ["request", "promotion", "deployed"],
+    "rollbackCommit": "5232dbc66a129522f6a6be4249b86aed4f48b39a",
+    "rollbackTriggers": ["Feedback leaks before scoring", "Wrong/stale engine grades affect session results", "Ranking or continuation cannot be completed in supported windows"],
+    "hotfixPolicy": "Do not promote a failing Preview; fix on a separate candidate or withdraw the testing link. Any future production release needs fresh authorization and its own deployed acceptance.",
+    "acceptanceOwner": "coordinator",
+    "reviewer": "chess_trainer_independent_review"
+  }
+}

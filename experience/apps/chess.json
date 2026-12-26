@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "chess",
   "vision": "docs/experience/VISION.md",
-  "request": "chess-current-position",
+  "request": "chess-candidate-trainer",
   "route": "/games/chess",
   "preferredWindow": {
     "width": 1000,
@@ -21,6 +21,13 @@
     "modelLoading",
     "humanEngine",
     "freeHints",
+    "trainerOpening",
+    "trainerBlindRanking",
+    "trainerScoring",
+    "trainerRecovery",
+    "trainerFeedback",
+    "trainerSession",
+    "trainerTerminal",
     "longHistory",
     "onlineRoom",
     "arena",
@@ -48,6 +55,14 @@
       "Undo when supported",
       "Leave or Resign appropriate to mode"
     ],
+    "trainer": [
+      "Candidate trainer in Computer setup",
+      "Ranking, Session and Moves in the fixed utility tabs",
+      "Legal candidate picker and reorder/remove controls in selected details",
+      "Submit ranking or Cancel/Retry scoring in the fixed action footer when relevant",
+      "Board or legal move picker for unrestricted continuation",
+      "Undo and Leave in the fixed action footer"
+    ],
     "arena": [
       "high-level section tabs",
       "Start match when idle",
@@ -59,5 +74,6 @@
       "form submission action in selected details pane"
     ]
   },
+  "trainerFlow": "No score at the opening board. First ranking starts for Black immediately after White's opening move. A scored or explicitly skipped restored ply remains playable after Undo and is counted exactly once; an unreviewed restored ply starts blind. Terminal outcomes keep session details accessible.",
   "predictionOwnership": "Only current position and operation generation; invalidation cancels active and queued requests, clears stale content, preserves unrelated players. Explicit Cancel requires Retry."
 }

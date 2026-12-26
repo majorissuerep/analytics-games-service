@@ -13,7 +13,7 @@ vi.mock('node:child_process', () => ({ spawn: vi.fn(() => {
       if (behavior.hold && commands.includes(behavior.hold)) return
       if (commands === 'uci\n') stdout.emit('data', 'id name test\nuciok\n')
       else if (commands.includes('isready')) stdout.emit('data', 'readyok\n')
-      else if (commands.includes('go movetime')) stdout.emit('data', 'info depth 10 multipv 1 score cp 30 pv e2e4\nbestmove e2e4\n')
+      else if (/\bgo (movetime|nodes)\b/.test(commands)) stdout.emit('data', 'info depth 10 multipv 1 score cp 30 pv e2e4\nbestmove e2e4\n')
     })
   } })
   const kill = vi.fn()
@@ -23,6 +23,7 @@ vi.mock('node:child_process', () => ({ spawn: vi.fn(() => {
 }) }))
 import { ENGINE_IDLE_MS, UciRuntime } from './uci-runtime'
 const request = { fen: 'test-fen', multiPv: 1, moveTimeMs: 100 }
+const nodeRequest = { fen: 'test-fen', roots: new Set(['e2e4', 'd2d4']), nodes: 200_000 }
 
 afterEach(() => { vi.useRealTimers(); children.length = 0; behavior.hold = '' })
 describe('demand-loaded shared UCI runtime', () => {
@@ -159,14 +160,14 @@ describe('cancellation owns a removable job and isolated UCI channel', () => {
     expect(children).toHaveLength(2)
     runtime.dispose()
   })
-  it('kills a silent stopped engine after one second and ignores its late stdout', async () => {
+  it.each([['timed', request], ['node-limited', nodeRequest]] as const)('kills a silent stopped %s engine after one second and ignores its late stdout', async (_, budget) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    behavior.hold = 'go movetime'
+    behavior.hold = 'go '
     const runtime = new UciRuntime('builtin-stockfish-18')
     const controller = new AbortController()
-    const active = runtime.search({ ...request, signal: controller.signal })
+    const active = runtime.search({ ...budget, signal: controller.signal })
     await flush()
-    const next = runtime.search(request)
+    const next = runtime.search(budget)
     controller.abort()
     await expect(active).rejects.toThrow()
     await vi.advanceTimersByTimeAsync(999)
@@ -193,6 +194,62 @@ describe('cancellation owns a removable job and isolated UCI channel', () => {
     await expect(active).rejects.toThrow('stopped')
     behavior.hold = ''
     await expect(runtime.search(request)).resolves.toMatchObject({ bestMove: 'e2e4' })
+    runtime.dispose()
+  })
+})
+
+describe('fixed full-root trainer search', () => {
+  it('sends one fixed search with reversible history and selects the deepest intact exact snapshot', async () => {
+    behavior.hold = 'go nodes'
+    const runtime = new UciRuntime('builtin-stockfish-18')
+    const pending = runtime.search({ ...nodeRequest, historyBaseFen: 'reversible-base-fen', history: ['g1f3', 'g8f6'] })
+    await flush()
+    const child = children[0]
+    const commands = child.writes.join('')
+    expect(commands).toContain('setoption name Threads value 1\n')
+    expect(commands).toContain('setoption name Skill Level value 20\n')
+    expect(commands).toContain('setoption name MultiPV value 2\n')
+    expect(child.writes.filter(write => write.includes('go '))).toEqual(['position fen reversible-base-fen moves g1f3 g8f6\ngo nodes 200000\n'])
+    child.emit('info depth 7 multipv 1 score cp -8 pv d2d4')
+    child.emit('info depth 7 multipv 2 score cp -10 pv e2e4')
+    child.emit('info depth 8 multipv 1 score cp 9 pv e2e4')
+    child.emit('info depth 8 multipv 2 score cp -16 upperbound pv d2d4')
+    child.emit('info depth 9 multipv 1 score cp 30 pv e2e4')
+    child.emit('info depth 7 multipv 2 score cp -4 pv d2d4')
+    child.emit('bestmove e2e4')
+    await expect(pending).resolves.toMatchObject({ lines: [
+      { depth: 7, scoreCp: -8, uci: 'd2d4' }, { depth: 7, scoreCp: -10, uci: 'e2e4' },
+    ] })
+    runtime.dispose()
+  })
+
+  it('discards queued trainer work and retains active cleanup until stop drains, without impacting other searches', async () => {
+    behavior.hold = 'go nodes'
+    const runtime = new UciRuntime('builtin-stockfish-18')
+    const activeController = new AbortController(), queuedController = new AbortController()
+    let activeCleaned = false
+    let activeCleanup!: Promise<void>, queuedCleanup!: Promise<void>
+    const active = runtime.search({ ...nodeRequest, signal: activeController.signal, onCleanup: done => {
+      activeCleanup = done
+      void done.then(() => { activeCleaned = true })
+    } })
+    await flush()
+    const queued = runtime.search({ ...nodeRequest, signal: queuedController.signal, onCleanup: done => { queuedCleanup = done } })
+    const unrelated = runtime.search(request)
+    queuedController.abort()
+    await expect(queued).rejects.toMatchObject({ name: 'AbortError' })
+    await queuedCleanup
+    expect(activeCleaned).toBe(false)
+    activeController.abort()
+    await expect(active).rejects.toMatchObject({ name: 'AbortError' })
+    expect(children[0].writes.at(-1)).toBe('stop\n')
+    expect(children[0].writes.some(write => write.includes('go movetime'))).toBe(false)
+    expect(activeCleaned).toBe(false)
+    children[0].emit('bestmove d2d4')
+    await activeCleanup
+    await expect(unrelated).resolves.toMatchObject({ bestMove: 'e2e4' })
+    expect(children[0].writes.filter(write => write.includes('go nodes'))).toHaveLength(1)
+    expect(children[0].kill).not.toHaveBeenCalled()
     runtime.dispose()
   })
 })
