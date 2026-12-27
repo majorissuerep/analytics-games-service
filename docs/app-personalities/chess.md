@@ -143,3 +143,22 @@ routes opt in; unrelated mutation routes retain their original behavior. Their
 `after` lifetime is registered before streaming and awaits actual UCI channel
 cleanup, including the bounded stop timeout. Rejecting a caller alone is not
 cleanup completion. See [Vercel cancellation](https://vercel.com/docs/functions/functions-api-reference#cancel-requests).
+
+## Candidate trainer workspace
+
+[Elementary Code](https://elementary.io/images/screenshots/code.png) puts work on
+one stable surface with settings beside it. Here that surface is the unchanged
+Chess board: drag, tap and keyboard all rank the same legal moves, without a
+secondary picker. [Zorin 18](https://assets.zorincdn.com/zorin.com/images/home/hero/18.png)
+informs the single rounded control dock, not the board or XP chrome. The dock
+keeps engine, budget, stage, tabs and next action fixed; candidates, feedback,
+queue and session share one selected scroll region. Dense scores have opaque
+backing. No wallpaper, ornamental copy or additional palette is used.
+
+The two single-thread Stockfish Lite builds run only in the active branch's
+private worker tree. Each search replays the branch history, and only status is
+sent to the page until Evaluate. Next position appends the editable list's
+children after older queued positions. Each blind score keeps its original list
+and engine settings, including when the queue runs out. Session data is local
+in memory; it is not transmitted or persisted. Executable requirements are in
+[`experience/requests/chess-candidate-trainer-branching.json`](../../experience/requests/chess-candidate-trainer-branching.json).

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "chess",
   "vision": "docs/experience/VISION.md",
-  "request": "chess-current-position",
+  "request": "chess-candidate-trainer-branching",
   "route": "/games/chess",
   "preferredWindow": {
     "width": 1000,
@@ -21,6 +21,16 @@
     "modelLoading",
     "humanEngine",
     "freeHints",
+    "trainerBlindRanking",
+    "trainerBlindSearch",
+    "trainerLockedSearch",
+    "trainerRecovery",
+    "trainerFeedback",
+    "trainerExploration",
+    "trainerQueue",
+    "trainerSession",
+    "trainerTerminal",
+    "trainerQueueComplete",
     "longHistory",
     "onlineRoom",
     "arena",
@@ -34,7 +44,7 @@
     "1200px app cap",
     "actions at end of unbounded list"
   ],
-  "boardSizing": "min(available stage width,available stage height); narrow dock reserves reachable controls before board allocation",
+  "boardSizing": "min(available stage width,available stage height); narrow trainer dock leaves a board of at least 192 CSS px square and one usable selected-details scroller at 390×844 and 320×640; full trainer paths wrap only in selected details",
   "requiredControlsByState": {
     "setup": [
       "high-level section tabs",
@@ -48,6 +58,13 @@
       "Undo when supported",
       "Leave or Resign appropriate to mode"
     ],
+    "trainer": [
+      "Candidate trainer in Computer setup; prominent Stockfish 18 Lite / 19 Lite and 1–30 second selectors in setup and the active dock; both single-thread versions must work without isolation in the actual XP iframe",
+      "Board tap, drag or keyboard immediately adds each distinct candidate without committing a move",
+      "Candidates, Feedback, Queue and Session available from fixed navigation",
+      "Reorder/remove and immutable blind feedback in the selected details pane",
+      "Evaluate, Cancel/Retry, explicit unscored recovery, Next position and Leave in the fixed footer when relevant"
+    ],
     "arena": [
       "high-level section tabs",
       "Start match when idle",
@@ -59,5 +76,6 @@
       "form submission action in selected details pane"
     ]
   },
+  "trainerFlow": "Start blind at the initial White position with history-aware UCI replay. Evaluate locks any 1–10 distinct legal picks and the current config. The active worker tree releases only status before Evaluate and has a 20s load deadline plus a budget-relative 3s overrun limit. Failures preserve draft and FIFO; Retry keeps a locked snapshot, reconfiguration abandons the lock, and explicit unscored recovery still requires Next. Feedback stays immutable as exploration changes. Next appends all final children after pending slots and opens the oldest path; terminal and empty-queue states keep session details with no search.",
   "predictionOwnership": "Only current position and operation generation; invalidation cancels active and queued requests, clears stale content, preserves unrelated players. Explicit Cancel requires Retry."
 }
