@@ -587,7 +587,12 @@ for (const [scenario, size] of [['trainer-narrow', { width: 390, height: 844 }],
       await scroll()
       const sizes = await fixed(frame, ['Evaluate', 'Cancel'])
       await snapshot(page, info, scenario, 'ten-blind-picks-scrolled-fixed-actions', state)
-      await button(frame, 'Evaluate').click()
+      const evaluate = (await button(frame, 'Evaluate').boundingBox())!
+      const tapEvaluate = () => page.touchscreen.tap(evaluate.x + evaluate.width / 2, evaluate.y + evaluate.height / 2)
+      await tapEvaluate()
+      await expect(dock(frame)).toContainText('Waiting for score')
+      // When the lock removes Evaluate, its old hit area must not become Leave.
+      await tapEvaluate()
       await expect(dock(frame)).toContainText('Waiting for score')
       await expect(dock(frame).getByRole('timer')).not.toHaveText('0s')
       await expect(dock(frame).getByRole('progressbar')).not.toHaveAttribute('aria-valuenow')
