@@ -365,12 +365,13 @@ test('real nested workers die on replacement, pagehide, leave, reset and XP wind
 test('boot, invalid UCI and overrun recover without discarding a draft or letting a stale result score', async ({ page, context }, info) => {
   test.setTimeout(45_000)
   await observeTrainer(context)
-  let mode: 'http-error' | 'silent' | 'boot-only' | 'invalid' | 'score' = 'http-error'
-  await controlEngine(context, () => mode, [[], ['e4']])
+  let mode: 'boot-error' | 'silent' | 'boot-only' | 'invalid' | 'score' = 'boot-error'
+  const fixtures = await controlEngine(context, () => mode, [[], ['e4']])
   await page.clock.install()
   const frame = await open(page)
   await setup(frame, 1)
   await expect(dock(frame).getByRole('alert')).toContainText('could not start')
+  expect((await journal(frame))[0]).toMatchObject({ received: [{ kind: 'failed', message: expect.stringContaining('could not start') }], stopped: true })
   await expect(button(frame, 'Evaluate')).toBeDisabled()
   await fixed(frame, ['Retry'])
   mode = 'silent'
@@ -403,6 +404,7 @@ test('boot, invalid UCI and overrun recover without discarding a draft or lettin
   await button(frame, 'Evaluate').click()
   await verifyOrder(scored(frame), ['e2e4', 'd2d4'])
   const real = exactResult((await journal(frame))[4], new Chess()) // complete fixture via the real UCI supervisor
+  expect(real.benchmark.depth).toBe(8)
   await button(frame, 'Next position').click()
   await expect(path(frame, 'e4')).toBeVisible()
   await expect(dock(frame)).toContainText('Analysis ready · still blind')
@@ -410,7 +412,8 @@ test('boot, invalid UCI and overrun recover without discarding a draft or lettin
   await button(frame, 'Queue').click()
   await expect(pending(frame).locator('li b')).toHaveText(['d4'])
   await snapshot(page, info, 'trainer-search', 'reconfigured-fresh-grade-and-preserved-fifo')
-  console.log('TRAINER_FAILURES', JSON.stringify({ bootTimeoutMs: 20_000, overrunMs: 4000, generations: (await journal(frame)).map(job => ({ sent: job.sent.map(command => command.kind), received: job.received.map(event => event.kind), terminated: job.stopped })) }))
+  expect(fixtures).toEqual(['boot-error', 'silent', 'invalid', 'boot-only', 'score', 'score'])
+  console.log('TRAINER_FAILURES', JSON.stringify({ fixtures, bootTimeoutMs: 20_000, overrunMs: 4000, generations: (await journal(frame)).map(job => ({ sent: job.sent.map(command => command.kind), received: job.received.map(event => event.kind), terminated: job.stopped })) }))
 })
 
 test('N=1 forced move, mate, empty queue and four noncommitting promotions in XP', async ({ page, context }, info) => {
@@ -419,7 +422,7 @@ test('N=1 forced move, mate, empty queue and four noncommitting promotions in XP
   const line = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'd6', 'Nc3', 'Bg4', 'Nxe5', 'Bxd1', 'Bxf7+', 'Ke7', 'Nd5#']
   const underpromotion = ['a4', 'h5', 'a5', 'h4', 'a6', 'h3', 'axb7', 'hxg2']
   const children = [...line.map((_, index) => line.slice(0, index + 1)), ...underpromotion.map((_, index) => underpromotion.slice(0, index + 1)), [...underpromotion, 'bxa8=N']]
-  await controlEngine(context, () => 'score', [[], ...children])
+  const fixtures = await controlEngine(context, () => 'score', [[], ...children])
   const frame = await open(page)
   await setup(frame, 1)
   await button(frame, 'Session').click()
@@ -434,6 +437,7 @@ test('N=1 forced move, mate, empty queue and four noncommitting promotions in XP
   await expect(feedback(frame)).toContainText('Recall 1/1 · Engine #1 first')
   const forced = exactResult((await journal(frame)).at(-1)!, chess)
   expect(forced.search.roots).toBe(1)
+  expect(forced.benchmark.depth).toBe(8)
   await button(frame, 'Next position').click()
   await playQueued(frame, 'c3d5')
   await expect(frame.getByRole('heading', { name: 'White wins by checkmate' })).toBeVisible()
@@ -468,6 +472,8 @@ test('N=1 forced move, mate, empty queue and four noncommitting promotions in XP
   await expect(board(frame)).toHaveAttribute('data-fen', promote.move('bxa8=N').after)
   await button(frame, 'Queue').click()
   await expect(pending(frame).locator('li')).toHaveCount(3)
+  await expect(dock(frame)).toContainText('Analysis ready · still blind')
+  expect(fixtures).toEqual(Array(jobs + underpromotion.length + 2).fill('score'))
   await snapshot(page, info, 'trainer-edges', 'underpromotion-opens-and-retains-siblings')
   console.log('TRAINER_EDGE_UI', JSON.stringify({ forcedRoots: forced.search.roots, mateRequests: 0, terminalReplay: line, underpromotionReplay: promote.history(), alternatePromotionsQueued: 3 }))
 })
@@ -479,7 +485,7 @@ for (const [scenario, size] of [['trainer-narrow', { width: 390, height: 844 }],
       test.setTimeout(55_000)
       await observeTrainer(context)
       let allRoots = false
-      await controlEngine(context, () => allRoots ? 'score' : 'boot-only', [[], ['e4']])
+      const fixtures = await controlEngine(context, () => allRoots ? 'score' : 'boot-only', [[], ['e4']])
       await page.addInitScript(() => localStorage.setItem('analytics-games.material.v1', 'solid'))
       await page.emulateMedia({ reducedMotion: 'reduce' })
       const frame = await open(page, size)
@@ -536,6 +542,8 @@ for (const [scenario, size] of [['trainer-narrow', { width: 390, height: 844 }],
       allRoots = true
       await button(frame, 'Next position').click()
       await expect(path(frame, 'e4')).toBeVisible()
+      await expect(dock(frame)).toContainText('Analysis ready · still blind')
+      expect(fixtures).toEqual(['boot-only', 'boot-only', 'score'])
       await button(frame, 'Queue').click()
       await expect(pending(frame).locator('li b')).toHaveText(['d4', 'c4', 'Nf3', 'a4', 'b4', 'f4', 'g4', 'h4', 'Nc3'])
       await scroll()

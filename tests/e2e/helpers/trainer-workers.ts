@@ -115,27 +115,33 @@ export function exactResult(trace: WorkerJournal, chess: Chess) {
   return output[0].result
 }
 
-type Mode = 'silent' | 'boot-only' | 'score' | 'invalid'
-/** Exercise the real supervisor against controlled UCI responses (not a real engine proof). */
-export async function controlEngine(context: BrowserContext, mode: () => Mode | 'http-error', paths: string[][] = [[]], engine: TrainerEngine = 'stockfish-18-lite') {
+type Mode = 'boot-error' | 'silent' | 'boot-only' | 'score' | 'invalid'
+/** Exercise the built supervisor against a real worker running a controlled UCI script. */
+export async function controlEngine(context: BrowserContext, mode: () => Mode, paths: string[][] = [[]], engine: TrainerEngine = 'stockfish-18-lite') {
   const rootsByPosition = Object.fromEntries(paths.map(sans => {
     const chess = new Chess()
     const lan = sans.map(san => chess.move(san).lan)
     const position = `position startpos${lan.length ? ` moves ${lan.join(' ')}` : ''}`
     return [position, chess.moves({ verbose: true }).map(move => move.lan)]
   }))
-  await context.route(`**${TRAINER_ENGINES[engine].url}`, async route => {
+  // Playwright on Chrome 159 misses the nested worker's initial script request.
+  // Intercept the supervisor's document-owned request instead.
+  const served: Mode[] = []
+  const isSupervisor = ({ pathname }: URL) => pathname.startsWith('/_next/static/chunks/chess-candidate-trainer.') && pathname.endsWith('.js')
+  await context.route(isSupervisor, async route => {
     const state = mode()
-    if (state === 'http-error') return route.fulfill({ status: 503, body: 'Unavailable in this startup test' })
-    return route.fulfill({ contentType: 'text/javascript', headers: {
-      'cross-origin-embedder-policy': 'require-corp', 'cross-origin-resource-policy': 'same-origin',
-    }, body: `
+    const supervisor = await route.fetch()
+    expect(supervisor.ok()).toBe(true)
+    const engineScript = `
 const rootsByPosition = ${JSON.stringify(rootsByPosition)};
 const mode = ${JSON.stringify(state)};
 let roots;
 self.onmessage = ({ data }) => {
   if (mode === 'silent') return;
-  if (data === 'uci') postMessage(${JSON.stringify(`id name ${TRAINER_ENGINES[engine].version}\nuciok`)});
+  if (data === 'uci') {
+    if (mode === 'boot-error') throw new Error('Controlled engine initialization failure');
+    postMessage(${JSON.stringify(`id name ${TRAINER_ENGINES[engine].version}\nuciok`)});
+  }
   if (data === 'isready') postMessage('readyok');
   if (data.startsWith('position ')) roots = rootsByPosition[data];
   if (data.startsWith('go ') && mode !== 'boot-only') {
@@ -146,6 +152,22 @@ self.onmessage = ({ data }) => {
     }
     postMessage('bestmove ' + roots[0]);
   }
-};` })
+};`
+    const install = `
+self.Worker = class FixtureEngine extends self.Worker {
+  constructor(url, options) {
+    if (new URL(url, self.location.href).pathname !== ${JSON.stringify(TRAINER_ENGINES[engine].url)}) {
+      throw new Error('Unexpected engine URL: ' + url);
+    }
+    super(URL.createObjectURL(new Blob([${JSON.stringify(engineScript)}], { type: 'text/javascript' })), options);
+  }
+};\n`
+    const headers = supervisor.headers()
+    delete headers['content-length']
+    delete headers['content-encoding']
+    delete headers.etag
+    await route.fulfill({ response: supervisor, headers: { ...headers, 'cache-control': 'no-store' }, body: install + await supervisor.text() })
+    served.push(state)
   })
+  return served
 }
