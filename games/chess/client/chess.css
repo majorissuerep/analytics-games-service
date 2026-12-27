@@ -368,7 +368,9 @@ html[data-ui-material=solid] .chess-app { --ui-canvas:#eee8e4; }
 .chess-trainer-settings { display:grid; grid-template-columns:minmax(0,2fr) minmax(66px,1fr); gap:8px; }
 .chess-trainer-settings label { display:grid; gap:3px; align-items:center; min-width:0; color:var(--ui-muted); font-size:12px; font-weight:700; }
 .chess-app .chess-trainer-settings select { width:100%; min-width:0; min-height:36px; padding:4px 6px; border:1px solid var(--ui-control-border); border-radius:var(--ui-radius); background:var(--ui-raised); color:var(--ui-ink); font:600 12px var(--ui-font); }
-.chess-trainer-status-line { min-height:30px; display:grid; align-items:center; }
+.chess-trainer-status-line { min-height:40px; display:grid; align-items:center; }
+.chess-trainer-status-line:has(.chess-trainer-cancel) { grid-template-columns:minmax(0,1fr) auto; gap:6px; }
+.chess-trainer-cancel { min-width:64px; min-height:40px; padding:4px 8px; border:1px solid var(--ui-control-border); border-radius:5px; background:var(--ui-raised); color:var(--ink); font-size:12px; }
 .chess-trainer-status-line p { margin:0; padding-inline:5px; color:var(--ui-muted); font-size:12px; line-height:1.25; }
 .chess-trainer-status-line .chess-trainer-error { padding:3px 5px; border-inline-start:2px solid var(--ui-negative); background:var(--ui-raised); color:var(--ui-ink); font-weight:700; }
 .chess-trainer-progress .ui-loading { margin:0; padding:4px 6px; border-color:var(--ui-line); box-shadow:none; }
@@ -465,7 +467,7 @@ html[data-ui-material=solid] .chess-app { --ui-canvas:#eee8e4; }
 @media(max-width:345px) { .chess-toolbar--trainer .chess-mark { display:none; } }
 @media(pointer:coarse) {
  .chess-trainer-reorder button { width:44px; }
- .chess-app .chess-trainer-settings select,.chess-trainer-reorder button,.chess-trainer-layout .chess-actions button { min-height:44px; }
+ .chess-trainer-status-line,.chess-trainer-cancel,.chess-app .chess-trainer-settings select,.chess-trainer-reorder button,.chess-trainer-layout .chess-actions button { min-height:44px; }
  .chess-trainer-dock .chess-utility-tabs button { min-height:40px; }
 }
 @media(forced-colors:active) {
@@ -474,5 +476,5 @@ html[data-ui-material=solid] .chess-app { --ui-canvas:#eee8e4; }
  .chess-app .chess-trainer-square:focus-visible { outline-color:#751448; }
  .chess-trainer-loss { color:CanvasText !important; }
  .chess-trainer-reorder button[aria-disabled=true] { color:GrayText; opacity:1; }
- .chess-actions .chess-trainer-submit:not(:disabled) { outline:2px solid Highlight; outline-offset:-2px; }
+ .chess-actions .chess-trainer-submit:not(:disabled):not(:focus-visible) { outline:2px solid Highlight; outline-offset:-2px; }
 }

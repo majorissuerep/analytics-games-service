@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { Color } from 'chess.js'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { formatCp, lineQualityColor } from '@/lib/engine/reckless-presentation'
@@ -116,11 +116,32 @@ function CandidateTrainerSession({ records }: { records: TrainerRecord[] }) {
 
 const tabs = ['Candidates', 'Feedback', 'Queue', 'Session'] as const
 
+function ignoreHeldActivation(event: KeyboardEvent<HTMLButtonElement>) {
+  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
+}
+
 export function CandidateTrainerGame({ initial, saveSettings, orientation, leave }: {
   initial: TrainerConfig; saveSettings: (config: TrainerConfig) => void; orientation: Color; leave: () => void;
 }) {
   const { state, dispatch, cancel } = useCandidateTrainer(initial)
   const [tab, setTab] = useState<typeof tabs[number]>('Candidates')
+  const dock = useRef<HTMLElement>(null)
+  const actionLostFocus = useRef(false)
+  const watchActionFocus = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return
+    // React cleans up the ref before removing the focused control. Do not
+    // remember focus on controls the user has already left.
+    return () => { if (button.ownerDocument.activeElement === button) actionLostFocus.current = true }
+  }, [])
+  useLayoutEffect(() => {
+    if (!actionLostFocus.current) return
+    actionLostFocus.current = false
+    const doc = dock.current?.ownerDocument
+    if (doc?.hasFocus() && doc.activeElement === doc.body) {
+      dock.current?.querySelector<HTMLButtonElement>('[data-trainer-focus-target]')?.focus({ preventScroll: true })
+    }
+  })
+  const actionFocus = { ref: watchActionFocus, onKeyDown: ignoreHeldActivation }
   const { current, draft, locked, record, run, pending, config, complete } = state
   const path = trainerPath(current.branch)
   const pathText = path.join(' / ') || 'Start position'
@@ -158,7 +179,7 @@ export function CandidateTrainerGame({ initial, saveSettings, orientation, leave
   return <section className="chess-game-layout chess-trainer-layout">
     <CandidateTrainerBoard key={current.branch.id} chess={current.chess} orientation={orientation} legal={current.legal} draft={draft} editable={editable} limit={limit}
       onPick={uci => { dispatch({ type: 'add', uci }); setTab('Candidates') }} />
-    <aside className="chess-sidebar chess-trainer-dock" aria-label="Trainer controls">
+    <aside ref={dock} className="chess-sidebar chess-trainer-dock" aria-label="Trainer controls">
       <div className="chess-trainer-position">
         <div className="chess-status"><span className={`turn-dot ${current.chess.turn() === 'w' ? 'white' : 'black'}`} aria-hidden="true" />
           <h2>{current.terminal ? resultFor(current.chess) : `${side(current.chess.turn())} to move`}</h2></div>
@@ -166,13 +187,18 @@ export function CandidateTrainerGame({ initial, saveSettings, orientation, leave
       </div>
       <TrainerSettings config={config} onChange={change} disabled={runningLocked || complete} />
       <div className="chess-trainer-status-line">
-        {run.kind === 'active' && <div className="chess-trainer-progress" hidden={!busy}><LoadingState key={state.generation}
-          label={run.stage === 'starting' ? 'Loading engine' : run.stage === 'ready' ? 'Revealing score' : locked ? 'Waiting for score' : 'Analyzing in background'} /></div>}
-        {!busy && (run.kind === 'failed' ? <p className="chess-trainer-error" role="alert">{run.message}</p>
-          : <p role="status">{complete ? 'Queue complete' : current.terminal ? 'Terminal branch · no search' : record ? 'Settings apply to the next position' : 'Analysis ready · still blind'}</p>)}
+        <div>
+          {run.kind === 'active' && <div className="chess-trainer-progress" hidden={!busy}><LoadingState key={state.generation}
+            label={run.stage === 'starting' ? 'Loading engine' : run.stage === 'ready' ? 'Revealing score' : locked ? 'Waiting for score' : 'Analyzing in background'} /></div>}
+          {!busy && (run.kind === 'failed' ? <p className="chess-trainer-error" role="alert">{run.message}</p>
+            : <p role="status">{complete ? 'Queue complete' : current.terminal ? 'Terminal branch · no search' : record ? 'Settings apply to the next position' : 'Analysis ready · still blind'}</p>)}
+        </div>
+        {/* A second press on Cancel must hit neither recovery action. */}
+        {run.kind === 'active' && <button {...actionFocus} data-trainer-focus-target type="button" className="chess-trainer-cancel" onClick={cancel}>Cancel</button>}
       </div>
       <nav className="chess-utility-tabs" aria-label="Trainer details">
-        {tabs.map(name => <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}>{name}{name === 'Queue' && pending.length > 0 && <small aria-hidden="true"> {pending.length}</small>}</button>)}
+        {tabs.map(name => <button key={name} type="button" aria-pressed={tab === name} data-trainer-focus-target={complete && name === 'Session' ? true : undefined}
+          onClick={() => setTab(name)}>{name}{name === 'Queue' && pending.length > 0 && <small aria-hidden="true"> {pending.length}</small>}</button>)}
       </nav>
       <div key={`${current.branch.id}:${tab}`} className="chess-utility-details" data-scroll-owner="chess-utility-details" role="region" aria-label="Selected trainer details" tabIndex={0}>
         {tab === 'Candidates' && <section className="chess-trainer-panel" aria-label="Candidate ranking">
@@ -204,13 +230,13 @@ export function CandidateTrainerGame({ initial, saveSettings, orientation, leave
         {tab === 'Session' && <CandidateTrainerSession records={state.records} />}
       </div>
       <div className="chess-actions">
-        {(advance || complete) && <button type="button" className="chess-trainer-submit" disabled={complete}
-          onClick={event => { if (event.detail <= 1) next() }}>Next position</button>}
-        {!advance && !complete && (!locked || run.kind === 'failed') && <button type="button" className="chess-trainer-submit" disabled={!locked && !draft.length}
-          onClick={locked ? () => dispatch({ type: 'retry' }) : evaluate}>{locked ? 'Retry' : 'Evaluate'}</button>}
-        {run.kind === 'active' && <button type="button" className="chess-trainer-recover" onClick={cancel}>Cancel</button>}
-        {run.kind === 'failed' && !locked && <button type="button" className="chess-trainer-recover" onClick={() => dispatch({ type: 'retry' })}>Retry</button>}
-        {run.kind === 'failed' && locked && <button type="button" className="chess-trainer-recover" onClick={() => { dispatch({ type: 'skip' }); setTab('Candidates') }}>Continue unscored</button>}
+        {(advance || complete) && <button {...actionFocus} ref={complete ? undefined : watchActionFocus} data-trainer-focus-target={advance || undefined}
+          type="button" className="chess-trainer-submit" disabled={complete} onClick={event => { if (event.detail <= 1) next() }}>Next position</button>}
+        {!advance && !complete && !locked && <button {...actionFocus} type="button" className="chess-trainer-submit" disabled={!draft.length} onClick={evaluate}>Evaluate</button>}
+        {run.kind === 'failed' && <button {...actionFocus} data-trainer-focus-target type="button" className={locked ? 'chess-trainer-submit' : 'chess-trainer-recover'}
+          onClick={() => dispatch({ type: 'retry' })}>Retry</button>}
+        {run.kind === 'failed' && locked && <button {...actionFocus} type="button" className="chess-trainer-recover"
+          onClick={() => { dispatch({ type: 'skip' }); setTab('Candidates') }}>Continue unscored</button>}
         <button type="button" className="chess-trainer-leave" onClick={leave}>Leave game</button>
       </div>
     </aside>
