@@ -1,107 +1,86 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Chess } from 'chess.js'
-import { requestEngine } from '@/lib/engine/client/request-engine'
-import type { EngineProgress } from '@/lib/engine/engine-progress'
-import { gradeTrainerPosition, TRAINER_MAX_CANDIDATES, TRAINER_PURPOSE, type TrainerRecord } from '../trainer'
+import { useEffect, useReducer, useRef } from 'react'
+import { startTrainer, trainerReducer, type TrainerWorkerEvent } from '../trainer-game'
+import { TRAINER_BOOT_MS, TRAINER_GRACE_MS, type TrainerConfig } from '../trainer'
+import { TRAINER_OVERRUN_ERROR, TRAINER_START_ERROR, type TrainerWorkerRequest } from '../trainer-uci'
 
-type Attempt = { kind: 'blind' } | { kind: 'scoring'; progress?: EngineProgress } | { kind: 'failed'; message: string }
-const stopped: Attempt = { kind: 'failed', message: 'Scoring canceled. Retry or continue without a score.' }
-type Replay = { startFen: string; moves: string[] }
+type Job = { evaluate: () => void; stop: () => void; cancel: () => void }
 
-export function useCandidateTrainer(enabled: boolean, chess: Chess, ply: number, finished: boolean) {
-  const [draft, setDraft] = useState<string[]>([])
-  const [records, setRecords] = useState<TrainerRecord[]>([])
-  const [attempt, setAttempt] = useState<Attempt>({ kind: 'blind' })
-  const operation = useRef<AbortController | null>(null)
-  const legal = useMemo(() => enabled && !finished ? chess.moves({ verbose: true }) : [], [enabled, chess, finished])
-  const required = Math.min(TRAINER_MAX_CANDIDATES, legal.length)
-  const record = records.find(entry => entry.ply === ply)
-  const phase = finished ? 'finished' : !ply ? 'opening' : record ? 'continue' : attempt.kind
-  const canPlay = phase === 'opening' || phase === 'continue'
-  const canAdd = phase === 'blind' && draft.length < required
-  const canSubmit = phase === 'blind' && required > 0 && draft.length === required
-
-  const abort = useCallback(() => {
-    const active = operation.current
-    operation.current = null
-    active?.abort()
-    return Boolean(active)
-  }, [])
-
-  const cancel = useCallback(() => {
-    if (abort()) setAttempt(stopped)
-  }, [abort])
-
-  useEffect(() => {
-    window.addEventListener('pagehide', cancel)
-    return () => {
-      window.removeEventListener('pagehide', cancel)
-      abort()
+/** The parent owns deadlines so even a stuck or crashed worker cannot strand the dock. */
+function beginSearch(request: TrainerWorkerRequest, receive: (event: TrainerWorkerEvent) => void): Job {
+  let worker: Worker | undefined
+  let timer: number | undefined
+  let stopped = false, requested = false
+  let stage: 'starting' | 'thinking' | 'ready' = 'starting'
+  const stop = () => {
+    stopped = true
+    window.clearTimeout(timer)
+    // Terminating the supervisor also ends its owned engine worker and WASM fetches.
+    worker?.terminate()
+    worker = undefined
+  }
+  const fail = (message: string) => {
+    if (stopped) return
+    stop()
+    receive({ kind: 'failed', message })
+  }
+  const deadline = (ms: number, error: string) => {
+    window.clearTimeout(timer)
+    timer = window.setTimeout(() => fail(error), ms)
+  }
+  const revealDeadline = () => deadline(TRAINER_GRACE_MS, 'Engine did not reveal the score. Retry.')
+  deadline(TRAINER_BOOT_MS, TRAINER_START_ERROR)
+  try {
+    worker = new Worker(new URL('./candidate-trainer.worker.ts', import.meta.url), { name: 'chess-candidate-trainer' })
+    worker.onmessage = ({ data }: MessageEvent<TrainerWorkerEvent>) => {
+      if (stopped) return
+      if (data.kind === 'thinking' && stage === 'starting') {
+        stage = 'thinking'
+        deadline(request.config.seconds * 1000 + TRAINER_GRACE_MS, TRAINER_OVERRUN_ERROR)
+      } else if (data.kind === 'ready' && stage === 'thinking') {
+        stage = 'ready'
+        window.clearTimeout(timer)
+        if (requested) revealDeadline()
+      } else if (data.kind === 'result' && requested) stop()
+      else if (data.kind === 'failed') stop()
+      else return
+      receive(data)
     }
-  }, [abort, cancel])
-
-  function changePosition(newPly: number) {
-    abort()
-    setDraft([])
-    setAttempt({ kind: 'blind' })
-    setRecords(current => current.filter(entry => entry.ply <= newPly))
+    worker.onerror = () => fail(TRAINER_START_ERROR)
+    worker.onmessageerror = () => fail('Engine response could not be read. Retry.')
+    worker.postMessage(request)
+  } catch { queueMicrotask(() => fail(TRAINER_START_ERROR)) }
+  return {
+    evaluate() {
+      if (stopped || requested) return
+      requested = true
+      if (stage === 'ready') revealDeadline()
+      try { worker?.postMessage({ kind: 'evaluate' }) } catch { fail('Engine did not accept Evaluate. Retry.') }
+    },
+    stop,
+    cancel: () => fail('Search canceled. Retry or change settings.'),
   }
-
-  function add(uci: string) {
-    if (!canAdd || !legal.some(move => move.lan === uci)) return
-    setDraft(current => current.length < required && !current.includes(uci) ? [...current, uci] : current)
-  }
-
-  function remove(uci: string) {
-    if (phase === 'blind') setDraft(current => current.filter(move => move !== uci))
-  }
-
-  function reorder(uci: string, direction: -1 | 1) {
-    if (phase !== 'blind') return
-    setDraft(current => {
-      const from = current.indexOf(uci)
-      const to = from + direction
-      if (from < 0 || to < 0 || to >= current.length) return current
-      const next = [...current]
-      next[from] = current[to]
-      next[to] = uci
-      return next
-    })
-  }
-
-  async function score(replay?: Replay) {
-    if (operation.current || (!canSubmit && phase !== 'failed')) return
-    const controller = new AbortController()
-    operation.current = controller
-    setAttempt({ kind: 'scoring' })
-    try {
-      const response = await requestEngine<unknown>('/api/chess/analyse', { purpose: TRAINER_PURPOSE, fen: chess.fen(), replay }, {
-        signal: controller.signal,
-        onProgress: progress => {
-          if (operation.current === controller) setAttempt({ kind: 'scoring', progress })
-        },
-      })
-      if (operation.current !== controller) return
-      const grade = gradeTrainerPosition(chess, draft, response)
-      setRecords(current => [...current, { kind: 'scored', ply, grade }])
-      setAttempt({ kind: 'blind' })
-    } catch (error) {
-      if (operation.current === controller) {
-        setAttempt({ kind: 'failed', message: error instanceof Error ? error.message : 'Scoring failed. Retry when ready.' })
-      }
-    } finally {
-      if (operation.current === controller) operation.current = null
-    }
-  }
-
-  function skip() {
-    if (phase === 'failed') {
-      setRecords(current => current.some(entry => entry.ply === ply) ? current : [...current, { kind: 'skipped', ply }])
-      setAttempt({ kind: 'blind' })
-    }
-  }
-
-  return { phase, attempt, legal, required, draft, record, records, canPlay, canAdd, canSubmit, changePosition, add, remove, reorder, score, skip, cancel }
 }
 
-export type CandidateTrainer = ReturnType<typeof useCandidateTrainer>
+export function useCandidateTrainer(initial: TrainerConfig) {
+  const [state, dispatch] = useReducer(trainerReducer, initial, startTrainer)
+  const active = useRef<Job | null>(null)
+  const { current, config, generation, locked } = state
+  const searching = state.run.kind === 'active'
+  useEffect(() => {
+    if (!searching) return
+    const job = beginSearch({ kind: 'start', config, fen: current.chess.fen(), position: current.position, roots: current.legal.map(move => move.lan) },
+      event => dispatch({ type: 'worker', generation, event }))
+    active.current = job
+    const hidden = () => job.cancel()
+    window.addEventListener('pagehide', hidden)
+    return () => {
+      window.removeEventListener('pagehide', hidden)
+      if (active.current === job) active.current = null
+      job.stop()
+    }
+  }, [searching, config, current, generation])
+  useEffect(() => {
+    if (locked && searching) active.current?.evaluate()
+  }, [locked, searching, generation])
+  return { state, dispatch, cancel: () => active.current?.cancel() }
+}

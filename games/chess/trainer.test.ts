@@ -1,86 +1,83 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
-import { gradeTrainerPosition, summarizeTrainerSession, type TrainerBenchmark, type TrainerScore } from './trainer'
+import {
+  compareTrainerScores, gradeTrainerPosition, summarizeTrainerSession, TRAINER_ENGINES,
+  type TrainerBenchmark, type TrainerRecord, type TrainerScore,
+} from './trainer'
 
 const cp = (value: number): TrainerScore => ({ kind: 'cp', value })
 const mate = (value: number): TrainerScore => ({ kind: 'mate', value })
+const chess = new Chess()
+const first = ['e2e4', 'd2d4', 'g1f3', 'h2h3']
+const roots = [...first, ...chess.moves({ verbose: true }).map(move => move.lan).filter(move => !first.includes(move))]
+const batch = (scores: TrainerScore[] = [cp(200), cp(190), cp(180), cp(75)]): TrainerBenchmark => ({
+  fen: chess.fen(), depth: 12,
+  moves: roots.map((uci, i) => ({ uci, score: scores[i] ?? cp(-100 - i) })),
+})
+const gradeFor = (picks: string[], scores?: TrainerScore[]) => gradeTrainerPosition(chess, picks, batch(scores))
 
-function benchmark(chess: Chess, scores: TrainerScore[]): TrainerBenchmark {
-  return { fen: chess.fen(), depth: 8, moves: chess.moves({ verbose: true }).map((move, index) => ({
-    uci: move.lan,
-    score: scores[index] ?? cp(-500),
-  })) }
-}
-
-function grade(chess: Chess, result: TrainerBenchmark, ranks: number[]) {
-  return gradeTrainerPosition(chess, ranks.map(rank => result.moves[rank - 1].uci), result)
-}
-
-describe('candidate scoring and session metrics', () => {
-  it('uses human order, includes off-list scores and counts inclusive, separate denominators', () => {
-    const chess = new Chess()
-    chess.move('e4')
-    const result = benchmark(chess, [0, 10, 11, 30, 50, 50, 60, 70, 80, 90, 100, 101].map(loss => cp(-loss)))
-    const ranks = [2, 12, 4, 6, 11]
-    const scored = grade(chess, result, ranks)
-    expect(scored.turn).toBe('b')
-    expect(scored.ranked.map(move => move.rank)).toEqual(ranks)
-    expect(scored.ranked[1].loss).toEqual({ kind: 'cp', cp: 101 })
-    expect(scored.hits).toBe(2)
-    expect(scored.foundBest).toBe(false)
-    expect(scored.ndcg).toBeCloseTo((4 + 2 / Math.log2(4)) / (5 + 4 / Math.log2(3) + 3 / Math.log2(4) + 2 / Math.log2(5) + 1 / Math.log2(6)))
-
-    const forced = new Chess()
-    for (const move of 'e4 e5 Nf3 Nc6 Bc4 d6 Nc3 Bg4 Nxe5 Bxd1 Bxf7+'.split(' ')) forced.move(move)
-    const only = grade(forced, benchmark(forced, [mate(-1)]), [1])
-    expect(only.ranked.map(move => move.san)).toEqual(['Ke7'])
-    const session = summarizeTrainerSession([{ kind: 'scored', ply: 1, grade: scored }, { kind: 'skipped', ply: 2 }, { kind: 'scored', ply: 3, grade: only }])
-    expect(session).toMatchObject({ positions: 2, skipped: 1, candidates: 6, bestFound: 1, ndcg: (1 + scored.ndcg) / 2, recall: 0.7 })
-    expect(session.thresholds).toHaveLength(10)
-    expect(session.thresholds.map(row => row.all)).toEqual([2, 2, 3, 3, 4, 4, 4, 4, 4, 5])
-    expect(session.thresholds[0]).toEqual({ cp: 10, first: 2, best: 2, all: 2 })
-    expect(session.thresholds[9]).toEqual({ cp: 100, first: 2, best: 2, all: 5 })
+describe('immutable variable-N Trainer metrics', () => {
+  it('reproduces the N=2 oracle: B then D against A,B with off-list loss', () => {
+    const grade = gradeFor(['d2d4', 'h2h3'])
+    expect(grade.ndcg).toBeCloseTo(1 / (2 + 1 / Math.log2(3)), 10)
+    expect(grade.hits).toBe(1)
+    expect(grade.top.map(row => row.rank)).toEqual([1, 2])
+    expect(grade.foundBest).toBe(false)
+    expect(grade.ranked).toMatchObject([{ rank: 2, loss: { cp: 10 } }, { rank: 4, loss: { cp: 125 } }])
+    const session = summarizeTrainerSession([scored(grade)])
+    expect(session.cohorts[0]).toMatchObject({ size: 2, bestFirst: 0, bestFound: 0, recall: 0.5, positions: 1, candidates: 2 })
+    expect(session.cohorts[0].thresholds[0]).toEqual({ cp: 10, first: 1, best: 1, all: 1 })
+    expect(session.cohorts[0].thresholds.at(-1)).toEqual({ cp: 100, first: 1, best: 1, all: 1 })
+    expect(gradeFor(['d2d4', 'e2e4']).foundBest).toBe(true)
+    expect(gradeFor(roots.slice(0, 10)).ndcg).toBe(1)
   })
 
-  it('counts an off-list tie as a zero-loss hit without treating it as rank #1 or top five', () => {
-    const chess = new Chess()
-    const result = benchmark(chess, Array.from({ length: 6 }, () => cp(25)))
-    const scored = grade(chess, result, [6, 7, 8, 9, 10])
-    expect(scored).toMatchObject({ ndcg: 0, hits: 0, foundBest: false, bestCandidate: { rank: 6, loss: { kind: 'cp', cp: 0 } } })
-    expect(summarizeTrainerSession([{ kind: 'scored', ply: 1, grade: scored }]).thresholds[0]).toEqual({ cp: 10, first: 1, best: 1, all: 1 })
+  it('keeps inclusive 10–100 cp cuts, equal-score loss zero, and only one engine #1', () => {
+    const grade = gradeFor(roots.slice(1, 5), [cp(100), cp(100), cp(90), cp(50), cp(0)])
+    const group = summarizeTrainerSession([scored(grade)]).cohorts[0]
+    expect(grade.ranked[0]).toMatchObject({ rank: 2, loss: { kind: 'cp', cp: 0 } })
+    expect(group.bestFound).toBe(0)
+    expect(group.thresholds.map(row => row.cp)).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90, 100])
+    expect(group.thresholds.map(row => row.all)).toEqual([2, 2, 2, 2, 3, 3, 3, 3, 3, 4])
   })
 
-  it('keeps mate loss qualitative and counts identical signed distances as ties', () => {
-    const chess = new Chess()
-    const winning = grade(chess, benchmark(chess, [mate(2), mate(2), mate(4), cp(100), cp(99)]), [3, 2, 4, 5, 1])
-    expect(winning.ranked.map(move => move.loss.kind)).toEqual(['slower-mate', 'same-mate', 'missed-mate', 'missed-mate', 'same-mate'])
-    expect(summarizeTrainerSession([{ kind: 'scored', ply: 1, grade: winning }]).thresholds[9]).toEqual({ cp: 100, first: 0, best: 1, all: 2 })
-    const losing = grade(chess, benchmark(chess, chess.moves().map((_, index) => mate(index < 2 ? -5 : -2))), [3, 2, 4, 5, 6])
-    expect(losing).toMatchObject({ foundBest: false, bestCandidate: { loss: { kind: 'same-mate' } } })
-    expect(losing.ranked[0].loss.kind).toBe('mated-sooner')
-    const mixed = grade(chess, benchmark(chess, chess.moves().map((_, index) => index === 0 ? cp(-200) : mate(-4))), [1, 2, 3, 4, 5])
-    expect(mixed.ranked[1].loss.kind).toBe('allows-mate')
+  it('treats equal mate distances as zero loss and unlike mates as qualitative misses', () => {
+    expect([mate(-2), mate(6), cp(-3000), mate(-9), mate(2), cp(9000)].sort(compareTrainerScores))
+      .toEqual([mate(2), mate(6), cp(9000), cp(-3000), mate(-9), mate(-2)])
+    const grade = gradeFor(roots.slice(1, 5), [mate(2), mate(2), mate(3), cp(40), cp(10)])
+    expect(grade.ranked.map(move => move.loss.kind)).toEqual(['same-mate', 'slower-mate', 'missed-mate', 'missed-mate'])
+    expect(summarizeTrainerSession([scored(grade)]).cohorts[0].thresholds.at(-1)).toEqual({ cp: 100, first: 1, best: 1, all: 1 })
+    const line = batch(roots.map((_, index) => mate(index - 20)))
+    expect(gradeTrainerPosition(chess, [roots[1]], line).ranked[0].loss.kind).toBe('mated-sooner')
+    expect(gradeTrainerPosition(chess, [roots.at(-1)!], { ...line, moves: line.moves.map((move, i) => i === 0 ? { ...move, score: cp(10) } : move) }).ranked[0].loss.kind).toBe('allows-mate')
   })
 
-  it('shows no rates when all observations are skipped or absent', () => {
-    expect(summarizeTrainerSession([])).toMatchObject({ positions: 0, candidates: 0, skipped: 0, ndcg: null, recall: null })
-    expect(summarizeTrainerSession([{ kind: 'skipped', ply: 1 }])).toMatchObject({ positions: 0, candidates: 0, skipped: 1, ndcg: null, recall: null })
+  it('partitions by variant, build, UCI version, budget and N without scoring skips', () => {
+    const a = scored(gradeFor(roots.slice(0, 1)))
+    const groups = [a, { ...a, id: 2 },
+      { ...a, search: { ...a.search, engine: 'stockfish-19-lite' as const } },
+      { ...a, search: { ...a.search, build: 'different build' } },
+      { ...a, search: { ...a.search, version: 'different UCI version' } },
+      { ...a, search: { ...a.search, seconds: 2 } }, scored(gradeFor(roots.slice(0, 2))),
+      { id: 99, path: 'Skipped', turn: 'b', kind: 'skipped' } as const]
+    const session = summarizeTrainerSession(groups)
+    expect(session).toMatchObject({ positions: 7, candidates: 8, skipped: 1 })
+    expect(session.cohorts.map(group => [group.positions, group.candidates])).toEqual([[2, 2], [1, 1], [1, 1], [1, 1], [1, 1], [1, 2]])
+    expect(summarizeTrainerSession([groups.at(-1)!])).toMatchObject({ positions: 0, skipped: 1, empty: { recall: null, ndcg: null }, cohorts: [] })
   })
 
-  it('validates promotions as distinct and rejects stale, partial, unordered, duplicate and illegal results', () => {
-    const chess = new Chess('4k3/P7/8/8/8/8/8/4K3 w - - 0 1')
-    const result = benchmark(chess, [])
-    const picks = ['a7a8q', 'a7a8r', 'a7a8b', 'a7a8n', 'e1e2']
-    expect(gradeTrainerPosition(chess, picks, result).ranked.map(move => move.san)).toEqual(['a8=Q+', 'a8=R+', 'a8=B', 'a8=N', 'Ke2'])
-    for (const bad of [picks.slice(1), [...picks.slice(1), 'a7a8r'], [...picks.slice(1), 'a7a8']]) {
-      expect(() => gradeTrainerPosition(chess, bad, result)).toThrow(/required legal/)
+  it('rejects incomplete, illegal, duplicate, wrong-FEN, unsorted or invalid scores atomically', () => {
+    const valid = batch(), [one, two, ...rest] = valid.moves
+    for (const result of [null, { ...valid, fen: 'wrong' }, { ...valid, depth: 0 }, { ...valid, moves: [one, ...rest] },
+      { ...valid, moves: [one, one, ...rest] }, { ...valid, moves: [two, one, ...rest] },
+      { ...valid, moves: [{ ...one, uci: 'h1h8' }, two, ...rest] }, { ...valid, moves: [{ ...one, score: mate(0) }, two, ...rest] }]) {
+      expect(() => gradeTrainerPosition(chess, [one.uci], result)).toThrow('No complete ranking')
     }
-    const [first, ...rest] = result.moves
-    for (const bad of [
-      { ...result, fen: new Chess().fen() }, { ...result, depth: 0 }, { ...result, moves: rest },
-      { ...result, moves: [rest[0], ...rest] }, { ...result, moves: [{ ...first, score: mate(0) }, ...rest] },
-      { ...result, moves: [{ ...first, score: cp(-550) }, ...rest] },
-    ]) expect(() => gradeTrainerPosition(chess, picks, bad)).toThrow(/complete score/)
-    expect(() => gradeTrainerPosition(new Chess('7k/6Q1/6K1/8/8/8/8/8 b - - 0 1'), [], result)).toThrow(/required legal/)
+    for (const picks of [[], roots.slice(0, 11), [one.uci, one.uci], ['h1h8']]) expect(() => gradeFor(picks)).toThrow('distinct legal moves')
   })
 })
+
+function scored(grade: ReturnType<typeof gradeFor>): Extract<TrainerRecord, { kind: 'scored' }> {
+  const engine = 'stockfish-18-lite', { build, version } = TRAINER_ENGINES[engine]
+  return { id: 1, path: 'Start position', kind: 'scored', turn: 'w', grade, search: { engine, build, version, seconds: 1, elapsedMs: 1001, roots: roots.length } }
+}

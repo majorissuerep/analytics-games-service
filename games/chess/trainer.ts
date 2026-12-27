@@ -1,15 +1,22 @@
 import type { Chess, Color } from 'chess.js'
 
-export const TRAINER_PURPOSE = 'candidate-trainer'
-export const TRAINER_ENGINE = 'builtin-stockfish-18'
-export const TRAINER_ENGINE_LABEL = 'Stockfish 18 Lite'
-export const TRAINER_NODES = 200_000
-export const TRAINER_MAX_CANDIDATES = 5
+export const TRAINER_ENGINES = {
+  'stockfish-18-lite': { label: 'Stockfish 18 Lite', version: 'Stockfish 18 Lite WASM', build: 'stockfish.js 18.0.8', url: '/vendor/stockfish/stockfish-18-lite-single.js' },
+  'stockfish-19-lite': { label: 'Stockfish 19 Lite', version: 'Stockfish 19 Lite WASM', build: 'stockfish.js 19.0.2', url: '/vendor/stockfish/stockfish-19-lite-single.js' },
+} as const
+export type TrainerEngine = keyof typeof TRAINER_ENGINES
+export type TrainerConfig = { engine: TrainerEngine; seconds: number }
+export const DEFAULT_TRAINER_CONFIG: TrainerConfig = { engine: 'stockfish-18-lite', seconds: 3 }
+export const TRAINER_MAX_SECONDS = 30
+export const TRAINER_BOOT_MS = 20_000
+export const TRAINER_GRACE_MS = 3_000
+export const TRAINER_MAX_CANDIDATES = 10
 export const TRAINER_THRESHOLDS_CP = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const
-export const TRAINER_UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/
 
 export type TrainerScore = { kind: 'cp' | 'mate'; value: number }
 export type TrainerBenchmark = { fen: string; depth: number; moves: { uci: string; score: TrainerScore }[] }
+export type TrainerSearchInfo = TrainerConfig & { build: string; version: string; elapsedMs: number; roots: number }
+export type TrainerResult = { position: string; search: TrainerSearchInfo; benchmark: TrainerBenchmark }
 export type TrainerLoss = { kind: 'cp'; cp: number } | { kind: 'same-mate' | 'slower-mate' | 'missed-mate' | 'allows-mate' | 'mated-sooner' }
 type RatedMove = TrainerBenchmark['moves'][number] & { san: string; rank: number; loss: TrainerLoss }
 
@@ -24,7 +31,15 @@ export type TrainerGrade = {
   foundBest: boolean
 }
 
-export type TrainerRecord = { ply: number } & ({ kind: 'scored'; grade: TrainerGrade } | { kind: 'skipped' })
+export type TrainerRecord = { id: number; path: string; turn: Color } & (
+  { kind: 'scored'; grade: TrainerGrade; search: TrainerSearchInfo } | { kind: 'skipped' }
+)
+
+type ScoredRecord = Extract<TrainerRecord, { kind: 'scored' }>
+
+export function validTrainerConfig(config: TrainerConfig) {
+  return Object.hasOwn(TRAINER_ENGINES, config.engine) && Number.isInteger(config.seconds) && config.seconds >= 1 && config.seconds <= TRAINER_MAX_SECONDS
+}
 
 // Lower winning mate distance is better; when losing, delay the mate.
 export function compareTrainerScores(a: TrainerScore, b: TrainerScore) {
@@ -52,11 +67,11 @@ function isScore(score: unknown): score is TrainerScore {
 /** A grade is atomic: stale/partial/illegal benchmarks never contribute to the session. */
 export function gradeTrainerPosition(chess: Chess, picks: readonly string[], response: unknown): TrainerGrade {
   const legal = new Map(chess.moves({ verbose: true }).map(move => [move.lan, move.san]))
-  const size = Math.min(TRAINER_MAX_CANDIDATES, legal.size)
-  if (chess.isGameOver() || !size || picks.length !== size || new Set(picks).size !== size || picks.some(uci => !legal.has(uci))) {
-    throw new Error('Rank each required legal move before submitting.')
+  const size = picks.length
+  if (chess.isGameOver() || size < 1 || size > Math.min(TRAINER_MAX_CANDIDATES, legal.size) || new Set(picks).size !== size || picks.some(uci => !legal.has(uci))) {
+    throw new Error('Rank one to ten distinct legal moves before evaluating.')
   }
-  const invalid = 'Stockfish did not return a complete score for this position. Retry scoring.'
+  const invalid = 'No complete ranking. Retry or try a longer budget.'
   const benchmark = response as Partial<TrainerBenchmark> | null
   if (benchmark?.fen !== chess.fen() || !Number.isInteger(benchmark.depth) || !benchmark.depth || benchmark.depth < 1 ||
       !Array.isArray(benchmark.moves) || benchmark.moves.length !== legal.size) throw new Error(invalid)
@@ -73,7 +88,6 @@ export function gradeTrainerPosition(chess: Chess, picks: readonly string[], res
   }
   const top = [...rated.values()].slice(0, size)
   const ranked = picks.map(uci => rated.get(uci)!)
-
   const relevance = (engineRank: number) => Math.max(0, size - engineRank + 1)
   const dcg = (moves: RatedMove[]) => moves.reduce((sum, move, index) => sum + relevance(move.rank) / Math.log2(index + 2), 0)
   return {
@@ -85,14 +99,13 @@ export function gradeTrainerPosition(chess: Chess, picks: readonly string[], res
   }
 }
 
-export function summarizeTrainerSession(records: readonly TrainerRecord[]) {
-  const grades = records.flatMap(record => record.kind === 'scored' ? [record.grade] : [])
+function summarizeCohort(records: ScoredRecord[]) {
+  const grades = records.map(record => record.grade)
   const positions = grades.length
   const candidates = grades.reduce((total, grade) => total + grade.ranked.length, 0)
   return {
-    positions,
-    candidates,
-    skipped: records.length - positions,
+    positions, candidates,
+    bestFirst: grades.filter(grade => grade.ranked[0].rank === 1).length,
     bestFound: grades.filter(grade => grade.foundBest).length,
     ndcg: positions ? grades.reduce((total, grade) => total + grade.ndcg, 0) / positions : null,
     recall: positions ? grades.reduce((total, grade) => total + grade.hits / grade.top.length, 0) / positions : null,
@@ -101,6 +114,29 @@ export function summarizeTrainerSession(records: readonly TrainerRecord[]) {
       first: grades.filter(grade => within(grade.ranked[0].loss, cp)).length,
       best: grades.filter(grade => within(grade.bestCandidate.loss, cp)).length,
       all: grades.reduce((sum, grade) => sum + grade.ranked.filter(move => within(move.loss, cp)).length, 0),
+    })),
+  }
+}
+
+export function summarizeTrainerSession(records: readonly TrainerRecord[]) {
+  const groups = new Map<string, ScoredRecord[]>()
+  let positions = 0, candidates = 0
+  for (const record of records) {
+    if (record.kind !== 'scored') continue
+    const { engine, build, version, seconds } = record.search
+    const size = record.grade.ranked.length
+    const key = JSON.stringify([engine, build, version, seconds, size])
+    const group = groups.get(key) ?? []
+    group.push(record)
+    groups.set(key, group)
+    positions += 1
+    candidates += size
+  }
+  return {
+    positions, candidates, skipped: records.length - positions,
+    empty: summarizeCohort([]),
+    cohorts: [...groups].map(([key, group]) => ({
+      key, search: group[0].search, size: group[0].grade.ranked.length, ...summarizeCohort(group),
     })),
   }
 }

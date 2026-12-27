@@ -36,6 +36,14 @@ const nextConfig: NextConfig = {
         { key: 'Cross-Origin-Embedder-Policy', value: 'require-corp' },
       ],
     }, {
+      // The Chess document already requires COEP for dedicated worker scripts.
+      // Match only the webpack-named trainer supervisor, not the shell or other chunks.
+      source: '/_next/static/chunks/chess-candidate-trainer.:hash([a-f0-9]+)?.js',
+      headers: [
+        { key: 'Cross-Origin-Embedder-Policy', value: 'require-corp' },
+        { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+      ],
+    }, {
       source: '/vendor/stockfish/(.*)',
       headers: [
         { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },

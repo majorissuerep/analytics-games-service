@@ -1,8 +1,26 @@
 import { useMemo, useState } from 'react'
+import type { Color } from 'chess.js'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { formatCp, lineQualityColor } from '@/lib/engine/reckless-presentation'
-import { summarizeTrainerSession, TRAINER_ENGINE_LABEL, type TrainerGrade, type TrainerLoss, type TrainerRecord, type TrainerScore } from '../trainer'
-import type { CandidateTrainer } from './use-candidate-trainer'
+import {
+  summarizeTrainerSession, TRAINER_ENGINES, TRAINER_MAX_CANDIDATES, TRAINER_MAX_SECONDS,
+  type TrainerConfig, type TrainerEngine, type TrainerLoss, type TrainerRecord, type TrainerScore,
+} from '../trainer'
+import { trainerCanAdvance, trainerCanEdit, trainerPath } from '../trainer-game'
+import { useCandidateTrainer } from './use-candidate-trainer'
+import { CandidateTrainerBoard } from './CandidateTrainerBoard'
+import { resultFor } from './chess-logic'
+
+export function TrainerSettings({ config, onChange, disabled = false }: { config: TrainerConfig; onChange: (config: TrainerConfig) => void; disabled?: boolean }) {
+  return <div className="chess-trainer-settings" role="group" aria-label="Trainer search settings">
+    <label>Engine<select value={config.engine} disabled={disabled} onChange={event => onChange({ ...config, engine: event.target.value as TrainerEngine })}>
+      {Object.entries(TRAINER_ENGINES).map(([id, engine]) => <option key={id} value={id}>{engine.label}</option>)}
+    </select></label>
+    <label>Budget<select value={config.seconds} disabled={disabled} onChange={event => onChange({ ...config, seconds: Number(event.target.value) })}>
+      {Array.from({ length: TRAINER_MAX_SECONDS }, (_, index) => <option key={index} value={index + 1}>{index + 1} s</option>)}
+    </select></label>
+  </div>
+}
 
 function scoreText(score: TrainerScore) {
   if (score.kind === 'cp') return formatCp(score.value)
@@ -17,10 +35,15 @@ function Loss({ loss }: { loss: TrainerLoss }) {
   return <strong className="chess-trainer-loss" style={{ color }}>{loss.kind === 'cp' ? formatCp(-loss.cp) : labels[loss.kind]}</strong>
 }
 
-function Grade({ grade }: { grade: TrainerGrade }) {
+const side = (turn: Color) => turn === 'w' ? 'White' : 'Black'
+const percent = (value: number | null) => value === null ? '—' : `${(value * 100).toFixed(1)}%`
+
+function Grade({ record }: { record: Extract<TrainerRecord, { kind: 'scored' }> }) {
+  const { grade, search } = record
   return <div className="chess-trainer-grade">
-    <p className="chess-trainer-note">{grade.turn === 'w' ? 'White' : 'Black'} perspective · Depth {grade.depth}</p>
-    <h4>Your ranking <small>Loss vs #1</small></h4>
+    <p className="chess-trainer-note">{side(grade.turn)} perspective · {search.version} ({search.build}) · {search.seconds} s budget · <span data-search-ms={search.elapsedMs}>{(search.elapsedMs / 1000).toFixed(2)} s search</span> · depth {grade.depth} · {search.roots} legal roots</p>
+    <p className="chess-trainer-note"><b>Order</b> {percent(grade.ndcg)} · <b>Recall</b> {grade.hits}/{grade.top.length} · {grade.ranked[0].rank === 1 ? 'Engine #1 first' : grade.foundBest ? 'Engine #1 found' : 'Engine #1 not picked'}</p>
+    <h4>Your blind ranking <small>Loss vs #1</small></h4>
     <ol aria-label="Your scored ranking" className="chess-trainer-list">
       {grade.ranked.map((move, index) => <li key={move.uci} data-uci={move.uci}>
         <span className="chess-trainer-rank" aria-hidden="true">{index + 1}</span>
@@ -36,97 +59,160 @@ function Grade({ grade }: { grade: TrainerGrade }) {
         <Loss loss={move.loss} />
       </li>)}
     </ol>
-    <p className="chess-trainer-note">{grade.hits}/{grade.top.length} in engine list. Numeric loss is in pawns; mate changes are labeled separately.</p>
+    <p className="chess-trainer-note">Loss is in pawns. Changes in forced mate are labeled separately.</p>
   </div>
-}
-
-export function CandidateTrainerPanel({ trainer, play }: { trainer: CandidateTrainer; play: (uci: string) => void }) {
-  const { phase, draft, legal, required, record, attempt } = trainer
-  const [selection, setSelection] = useState('')
-  const blind = phase === 'blind'
-  const picking = blind || trainer.canPlay
-  const sans = new Map(legal.map(move => [move.lan, move.san]))
-  const options = blind ? legal.filter(move => !draft.includes(move.lan)) : legal
-  const chosen = options.some(move => move.lan === selection) ? selection : ''
-  return <section className="chess-trainer-panel" aria-label="Candidate ranking">
-    {phase === 'opening' && <p className="chess-trainer-note">Play any opening move for White. Then rank Black’s replies.</p>}
-    {blind && <>
-      <h3>Rank candidates <small aria-live="polite">{draft.length}/{required}</small></h3>
-      <p className="chess-trainer-note">{required < 5 ? 'Rank every legal move.' : 'Pick five distinct moves.'} Put the strongest first. Board picks don’t play a move.</p>
-    </>}
-    {phase === 'continue' && <p className="chess-trainer-note" role="status">{record?.kind === 'skipped' ? 'Position left unscored. Play any legal move.' : 'Ranking scored. Play any legal move to continue.'}</p>}
-    {picking && <div className="chess-trainer-picker">
-      <label>
-        <span>{blind ? 'Legal candidates' : 'Legal moves'}</span>
-        <select value={chosen} disabled={blind && !trainer.canAdd} onChange={event => setSelection(event.target.value)}>
-          <option value="">{blind && !trainer.canAdd ? 'Ranking full' : 'Choose a move…'}</option>
-          {options.map(move => <option value={move.lan} key={move.lan}>{move.san}</option>)}
-        </select>
-      </label>
-      <button type="button" disabled={!chosen || (blind && !trainer.canAdd)} onClick={() => {
-        (blind ? trainer.add : play)(chosen)
-        setSelection('')
-      }}>{blind ? 'Add candidate' : 'Play move'}</button>
-    </div>}
-    {attempt.kind === 'failed' && phase === 'failed' && <p className="chess-notice" role="alert">{attempt.message}</p>}
-    {(blind || phase === 'scoring' || phase === 'failed') && draft.length > 0 && <ol className="chess-trainer-list" aria-label="Your ranking">
-      {draft.map((uci, index) => <li key={uci} data-uci={uci}>
-        <span className="chess-trainer-rank" aria-hidden="true">{index + 1}</span>
-        <b>{sans.get(uci)}</b>
-        {blind && <span className="chess-trainer-reorder">
-          <button type="button" onClick={() => trainer.reorder(uci, -1)} aria-disabled={index === 0} aria-label={`Move ${sans.get(uci)} up`}>↑</button>
-          <button type="button" onClick={() => trainer.reorder(uci, 1)} aria-disabled={index === draft.length - 1} aria-label={`Move ${sans.get(uci)} down`}>↓</button>
-          <button type="button" onClick={() => trainer.remove(uci)} aria-label={`Remove ${sans.get(uci)}`}>×</button>
-        </span>}
-      </li>)}
-    </ol>}
-    {record?.kind === 'scored' && <section aria-label="Position feedback"><Grade grade={record.grade} /></section>}
-    {phase === 'finished' && <p className="chess-trainer-note">Game over. Review your scored positions in Session.</p>}
-  </section>
-}
-
-export function CandidateTrainerProgress({ trainer }: { trainer: CandidateTrainer }) {
-  return trainer.attempt.kind === 'scoring' ? <div className="chess-trainer-progress">
-    <LoadingState label={`Scoring · ${trainer.attempt.progress?.message ?? 'Connecting'}`} detail={trainer.attempt.progress?.detail} />
-  </div> : null
 }
 
 function Rate({ count, total }: { count: number; total: number }) {
   return total ? <><b>{Math.round(100 * count / total)}%</b><small>{count}/{total}</small></> : <span aria-label="No scored samples">—</span>
 }
 
-export function CandidateTrainerSession({ records }: { records: TrainerRecord[] }) {
+type DistributionStats = Pick<ReturnType<typeof summarizeTrainerSession>['empty'], 'positions' | 'candidates' | 'thresholds'>
+
+function Distribution({ stats }: { stats: DistributionStats }) {
+  return <table className="chess-trainer-distribution">
+    <caption>Cumulative hit rates</caption>
+    <thead><tr><th scope="col">Within</th><th scope="col">First</th><th scope="col">Best</th><th scope="col">All</th></tr></thead>
+    <tbody>{stats.thresholds.map(row => <tr key={row.cp}>
+      <th scope="row">{(row.cp / 100).toFixed(1)}</th>
+      <td><Rate count={row.first} total={stats.positions} /></td>
+      <td><Rate count={row.best} total={stats.positions} /></td>
+      <td><Rate count={row.all} total={stats.candidates} /></td>
+    </tr>)}</tbody>
+  </table>
+}
+
+function CandidateTrainerSession({ records }: { records: TrainerRecord[] }) {
   const session = useMemo(() => summarizeTrainerSession(records), [records])
-  const agreement = (value: number | null) => value === null ? '—' : `${(value * 100).toFixed(1)}%`
   return <section className="chess-trainer-panel" aria-label="Trainer session">
     <h3>Session results</h3>
-    <p className="chess-trainer-note">{TRAINER_ENGINE_LABEL} · Fixed search budget</p>
     <dl className="chess-trainer-metrics">
       <div><dt>Scored positions</dt><dd>{session.positions}</dd></div>
       <div><dt>Scored candidates</dt><dd>{session.candidates}</dd></div>
       <div><dt>Unscored positions</dt><dd>{session.skipped}</dd></div>
-      <div><dt>Engine #1 found</dt><dd aria-label="Exact engine best move found">{session.positions ? `${session.bestFound}/${session.positions}` : '—'}</dd></div>
-      <div><dt>Order (NDCG@5)</dt><dd>{agreement(session.ndcg)}</dd></div>
-      <div><dt>Coverage (recall@5)</dt><dd>{agreement(session.recall)}</dd></div>
     </dl>
-    {!session.positions && <p className="chess-trainer-note">No scored positions yet.</p>}
-    <table className="chess-trainer-distribution">
-      <caption>Cumulative hit rates</caption>
-      <thead><tr><th scope="col">Within</th><th scope="col">First</th><th scope="col">Best</th><th scope="col">All</th></tr></thead>
-      <tbody>{session.thresholds.map(row => <tr key={row.cp}>
-        <th scope="row">{(row.cp / 100).toFixed(1)}</th>
-        <td><Rate count={row.first} total={session.positions} /></td>
-        <td><Rate count={row.best} total={session.positions} /></td>
-        <td><Rate count={row.all} total={session.candidates} /></td>
-      </tr>)}</tbody>
-    </table>
-    <p className="chess-trainer-note">Within this many pawns of engine #1. First is your #1 pick; Best is your strongest pick; All counts each scored candidate. Equal mate scores count as hits; other mate changes do not. Engine order breaks score ties for order, coverage and discovery.</p>
+    {!session.positions && <><p className="chess-trainer-note">No scored positions yet.</p><Distribution stats={session.empty} /></>}
+    {session.cohorts.map(group => <section className="chess-trainer-panel chess-trainer-cohort" key={group.key} aria-label={`${group.search.version}, ${group.search.seconds} seconds, ${group.size} picks`}>
+      <h4>{TRAINER_ENGINES[group.search.engine].label} · {group.search.seconds} s · N={group.size}</h4>
+      <p className="chess-trainer-note">{group.search.version} · {group.search.build} · {group.positions} scored {group.positions === 1 ? 'position' : 'positions'}</p>
+      <dl className="chess-trainer-metrics">
+        <div><dt>Engine #1 first</dt><dd>{group.bestFirst}/{group.positions}</dd></div>
+        <div><dt>Engine #1 found</dt><dd>{group.bestFound}/{group.positions}</dd></div>
+        <div><dt>Order (NDCG@{group.size})</dt><dd>{percent(group.ndcg)}</dd></div>
+        <div><dt>Coverage (recall@{group.size})</dt><dd>{percent(group.recall)}</dd></div>
+      </dl>
+      <Distribution stats={group} />
+    </section>)}
+    <p className="chess-trainer-note">Within this many pawns of engine #1. First is your first pick; Best is your strongest submitted pick; All counts each scored candidate. Equal mate distances count as hits. Rates describe only their engine, budget and list-size group.</p>
     {records.length > 0 && <div className="chess-trainer-history">
       <h4>Position history</h4>
-      {[...records].reverse().map(record => <details key={record.ply}>
-        <summary>Move {Math.floor(record.ply / 2) + 1} · {record.ply % 2 ? 'Black' : 'White'} · {record.kind === 'scored' ? 'Scored' : 'Unscored'}</summary>
-        {record.kind === 'scored' ? <Grade grade={record.grade} /> : <p className="chess-trainer-note">Continued without scoring.</p>}
+      {[...records].reverse().map(record => <details key={record.id}>
+        <summary>{record.path} · {side(record.turn)} · {record.kind === 'scored' ? `N=${record.grade.ranked.length}` : 'Unscored'}</summary>
+        {record.kind === 'scored' ? <Grade record={record} /> : <p className="chess-trainer-note">Continued without scoring.</p>}
       </details>)}
     </div>}
+  </section>
+}
+
+const tabs = ['Candidates', 'Feedback', 'Queue', 'Session'] as const
+
+export function CandidateTrainerGame({ initial, saveSettings, orientation, leave }: {
+  initial: TrainerConfig; saveSettings: (config: TrainerConfig) => void; orientation: Color; leave: () => void;
+}) {
+  const { state, dispatch, cancel } = useCandidateTrainer(initial)
+  const [tab, setTab] = useState<typeof tabs[number]>('Candidates')
+  const { current, draft, locked, record, run, pending, config, complete } = state
+  const path = trainerPath(current.branch)
+  const pathText = path.join(' / ') || 'Start position'
+  const compactPath = path.length > 3 ? `… / ${path.slice(-3).join(' / ')}` : pathText
+  const editable = trainerCanEdit(state)
+  const advance = trainerCanAdvance(state)
+  const limit = Math.min(TRAINER_MAX_CANDIDATES, current.legal.length)
+  const candidateHelp = complete ? 'No positions remain. Review any blind grades in Session.'
+    : current.terminal ? 'This branch is over. Next position continues the queue.'
+      : record ? 'Edit this list to choose what gets queued. Your blind grade stays the same.'
+        : locked ? 'Your blind order is locked.'
+          : draft.length === limit ? 'List full. Remove a move to add another.' : 'Tap or drag a legal move to rank it. The board stays put.'
+  const sans = new Map(current.legal.map(move => [move.lan, move.san]))
+  const runningLocked = Boolean(locked && run.kind === 'active')
+  const busy = run.kind === 'active' && (run.stage !== 'ready' || runningLocked)
+
+  function next() {
+    dispatch({ type: 'next', id: current.branch.id })
+    setTab('Candidates')
+  }
+
+  function change(config: TrainerConfig) {
+    dispatch({ type: 'configure', config })
+    saveSettings(config)
+    if (locked) setTab('Candidates')
+  }
+
+  function evaluate() {
+    dispatch({ type: 'evaluate' })
+    setTab('Feedback')
+  }
+
+  // When an active evaluation completes, the selected Feedback tab shows it
+  // directly. Users inspecting Queue or Session are not thrown out of that pane.
+  return <section className="chess-game-layout chess-trainer-layout">
+    <CandidateTrainerBoard key={current.branch.id} chess={current.chess} orientation={orientation} legal={current.legal} draft={draft} editable={editable} limit={limit}
+      onPick={uci => { dispatch({ type: 'add', uci }); setTab('Candidates') }} />
+    <aside className="chess-sidebar chess-trainer-dock" aria-label="Trainer controls">
+      <div className="chess-trainer-position">
+        <div className="chess-status"><span className={`turn-dot ${current.chess.turn() === 'w' ? 'white' : 'black'}`} aria-hidden="true" />
+          <h2>{current.terminal ? resultFor(current.chess) : `${side(current.chess.turn())} to move`}</h2></div>
+        <span className="chess-trainer-path" aria-label={`Current path: ${pathText}`} title={pathText}>{compactPath}</span>
+      </div>
+      <TrainerSettings config={config} onChange={change} disabled={runningLocked || complete} />
+      <div className="chess-trainer-status-line">
+        {run.kind === 'active' && <div className="chess-trainer-progress" hidden={!busy}><LoadingState key={state.generation}
+          label={run.stage === 'starting' ? 'Loading engine' : run.stage === 'ready' ? 'Revealing score' : locked ? 'Waiting for score' : 'Analyzing in background'} /></div>}
+        {!busy && (run.kind === 'failed' ? <p className="chess-trainer-error" role="alert">{run.message}</p>
+          : <p role="status">{complete ? 'Queue complete' : current.terminal ? 'Terminal branch · no search' : record ? 'Settings apply to the next position' : 'Analysis ready · still blind'}</p>)}
+      </div>
+      <nav className="chess-utility-tabs" aria-label="Trainer details">
+        {tabs.map(name => <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}>{name}{name === 'Queue' && pending.length > 0 && <small aria-hidden="true"> {pending.length}</small>}</button>)}
+      </nav>
+      <div key={`${current.branch.id}:${tab}`} className="chess-utility-details" data-scroll-owner="chess-utility-details" role="region" aria-label="Selected trainer details" tabIndex={0}>
+        {tab === 'Candidates' && <section className="chess-trainer-panel" aria-label="Candidate ranking">
+          <h3>{record ? 'Exploration list' : 'Rank candidates'}<small>{draft.length}/{limit}</small></h3>
+          <p className="chess-trainer-note">{candidateHelp}</p>
+          {draft.length > 0 && <ol className="chess-trainer-list" aria-label="Your ranking">
+            {draft.map((uci, index) => <li key={uci} data-uci={uci}>
+              <span className="chess-trainer-rank" aria-hidden="true">{index + 1}</span><b>{sans.get(uci)}</b>
+              {editable && <span className="chess-trainer-reorder">
+                <button type="button" onClick={() => dispatch({ type: 'reorder', uci, by: -1 })} aria-disabled={index === 0} aria-label={`Move ${sans.get(uci)} up`}>↑</button>
+                <button type="button" onClick={() => dispatch({ type: 'reorder', uci, by: 1 })} aria-disabled={index === draft.length - 1} aria-label={`Move ${sans.get(uci)} down`}>↓</button>
+                <button type="button" onClick={() => dispatch({ type: 'remove', uci })} aria-label={`Remove ${sans.get(uci)}`}>×</button>
+              </span>}
+            </li>)}
+          </ol>}
+        </section>}
+        {tab === 'Feedback' && <section className="chess-trainer-panel" aria-label="Position feedback">
+          <h3>Blind feedback</h3>
+          {record?.kind === 'scored' ? <Grade record={record} /> : <p className="chess-trainer-note">{record ? 'This position was left unscored.' : locked && run.kind === 'failed' ? 'Retry the locked ranking, or change settings to edit it again.' : locked ? 'Your score will appear when analysis completes.' : 'Engine ranks and scores stay hidden until you Evaluate.'}</p>}
+        </section>}
+        {tab === 'Queue' && <section className="chess-trainer-panel" aria-label="Position queue">
+          <h3>Position queue <small>{pending.length} pending</small></h3>
+          <p className="chess-trainer-note chess-trainer-full-path"><b>Current:</b> {pathText}</p>
+          {pending.length ? <ol className="chess-trainer-list" aria-label="Pending positions">{pending.map((branch, index) => <li key={branch.id}>
+            <span className="chess-trainer-rank" aria-hidden="true">{index + 1}</span><b className="chess-trainer-full-path">{trainerPath(branch).join(' / ')}</b>
+          </li>)}</ol> : <p className="chess-trainer-note">No positions waiting.</p>}
+          {!complete && <p className="chess-trainer-note">Next position adds the final list after the pending positions, then opens the oldest.</p>}
+        </section>}
+        {tab === 'Session' && <CandidateTrainerSession records={state.records} />}
+      </div>
+      <div className="chess-actions">
+        {(advance || complete) && <button type="button" className="chess-trainer-submit" disabled={complete}
+          onClick={event => { if (event.detail <= 1) next() }}>Next position</button>}
+        {!advance && !complete && (!locked || run.kind === 'failed') && <button type="button" className="chess-trainer-submit" disabled={!locked && !draft.length}
+          onClick={locked ? () => dispatch({ type: 'retry' }) : evaluate}>{locked ? 'Retry' : 'Evaluate'}</button>}
+        {run.kind === 'active' && <button type="button" className="chess-trainer-recover" onClick={cancel}>Cancel</button>}
+        {run.kind === 'failed' && !locked && <button type="button" className="chess-trainer-recover" onClick={() => dispatch({ type: 'retry' })}>Retry</button>}
+        {run.kind === 'failed' && locked && <button type="button" className="chess-trainer-recover" onClick={() => { dispatch({ type: 'skip' }); setTab('Candidates') }}>Continue unscored</button>}
+        <button type="button" className="chess-trainer-leave" onClick={leave}>Leave game</button>
+      </div>
+    </aside>
   </section>
 }

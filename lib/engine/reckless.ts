@@ -100,30 +100,6 @@ export function collectRecklessLines(rawLines: string[]): RecklessAnalysisLine[]
   return [...fallback.values()].sort((a, b) => a.multipv - b.multipv)
 }
 
-/** Pick a whole Stockfish MultiPV snapshot, never a union of partial updates. */
-export function collectExactRootLines(rawLines: readonly string[], roots: ReadonlySet<string>): RecklessAnalysisLine[] {
-  let batch: RecklessAnalysisLine[] = []
-  let seen = new Set<string>()
-  let complete: RecklessAnalysisLine[] = []
-  for (const raw of rawLines) {
-    const line = parseRecklessInfoLine(raw)
-    if (!line) continue
-    if (line.multipv === 1) {
-      batch = []
-      seen = new Set()
-    }
-    if (!line.depth || line.bounded || line.multipv !== batch.length + 1 ||
-        (batch.length > 0 && line.depth !== batch[0].depth) || !roots.has(line.uci) || seen.has(line.uci)) {
-      batch = []
-      continue
-    }
-    batch.push(line)
-    seen.add(line.uci)
-    if (batch.length === roots.size && line.depth >= (complete[0]?.depth ?? 0)) complete = batch
-  }
-  return complete
-}
-
 /** Compatibility entry point; all callers share the demand-loaded runtime. */
 export async function analyseWithReckless(request: RecklessAnalyseRequest): Promise<RecklessAnalysis> {
   request.signal?.throwIfAborted()

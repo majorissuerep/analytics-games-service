@@ -33,4 +33,13 @@ Vendored byte checksums for the Stockfish 19 build are recorded below.
 - `nn-61e7af4bb97d.nnue`: `61e7af4bb97d51eeeb25d322916f86513b5cd3a827ce189c98c6e31946f99e5b`
 - `STOCKFISH_WEB_LICENSE.txt`: `3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986`
 
-The engine worker fetches the NNUE asset from the same-origin static bundle before announcing UCI readiness.
+The engine worker fetches the NNUE asset from the same-origin static bundle before announcing UCI readiness. This build remains available in ordinary Chess; it requires shared memory and is not used by Candidate trainer.
+
+## Stockfish 19 Lite single-thread build (Candidate trainer)
+
+- Browser/WASM release: https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2
+- Corresponding source: https://github.com/nmrugg/stockfish.js/tree/6ab3d63f7fe06d609b113f1caff2eac039542843
+- Variant: lite, single-threaded WebAssembly, with embedded NNUE; no `SharedArrayBuffer` or separate network download required.
+- License: GNU GPL version 3, in `COPYING.txt`. Release assets are unmodified.
+- `stockfish-19-lite-single.js`: `2ecba87750dc4dbd47085c1975610980f0cedba87ebab2e47a91f43ba5c3404c`
+- `stockfish-19-lite-single.wasm`: `ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de`

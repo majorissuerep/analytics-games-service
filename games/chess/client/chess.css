@@ -355,17 +355,57 @@ html[data-ui-material=solid] .chess-app { --ui-canvas:#eee8e4; }
  .chess-arena .chess-model-grid { grid-template-columns:minmax(0,1fr); }
 }
 
-/* Trainer controls stay docked; rankings and session details use opaque backing. */
-.chess-trainer-layout .chess-sidebar:has(.chess-trainer-progress) { grid-template-rows:auto auto auto minmax(0,1fr) auto; }
-.chess-trainer-layout .chess-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-.chess-trainer-layout .chess-actions button { min-height:40px; }
-.chess-trainer-layout .chess-actions button:only-child,.chess-trainer-layout .chess-actions button:nth-last-child(3):first-child { grid-column:1/-1; }
-.chess-actions .chess-trainer-submit:not(:disabled) { border-color:var(--ui-accent); background:var(--ui-accent); color:white; font-weight:700; box-shadow:inset 0 1px rgb(255 255 255 / 30%); }
-.chess-trainer-progress .ui-loading { margin:0; padding:6px 8px; }
-.chess-trainer-progress .ui-loading-heading { gap:4px; margin-bottom:4px; }
+/* The playfield and fixed work dock share the XP viewport. Only selected details scroll. */
+.chess-trainer-layout { grid-template-columns:minmax(0,1fr) clamp(306px,36%,390px); }
+.chess-trainer-dock { grid-template-rows:auto auto auto auto minmax(0,1fr) auto; }
+.chess-trainer-position { display:flex; gap:8px; align-items:center; justify-content:space-between; min-width:0; }
+.chess-trainer-position .chess-status { padding:0; flex:0 0 auto; }
+.chess-trainer-position h2 { margin:0; font-size:16px; }
+.chess-trainer-position .turn-dot { width:17px; height:17px; }
+.chess-trainer-path { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ui-muted); font:600 11px var(--ui-mono); }
+.chess-trainer-full-path,.chess-trainer-history summary { overflow-wrap:anywhere; }
+.chess-setup-panel > .chess-trainer-setup { grid-column:1/-1; }
+.chess-trainer-settings { display:grid; grid-template-columns:minmax(0,2fr) minmax(66px,1fr); gap:8px; }
+.chess-trainer-settings label { display:grid; gap:3px; align-items:center; min-width:0; color:var(--ui-muted); font-size:12px; font-weight:700; }
+.chess-app .chess-trainer-settings select { width:100%; min-width:0; min-height:36px; padding:4px 6px; border:1px solid var(--ui-control-border); border-radius:var(--ui-radius); background:var(--ui-raised); color:var(--ui-ink); font:600 12px var(--ui-font); }
+.chess-trainer-status-line { min-height:30px; display:grid; align-items:center; }
+.chess-trainer-status-line p { margin:0; padding-inline:5px; color:var(--ui-muted); font-size:12px; line-height:1.25; }
+.chess-trainer-status-line .chess-trainer-error { padding:3px 5px; border-inline-start:2px solid var(--ui-negative); background:var(--ui-raised); color:var(--ui-ink); font-weight:700; }
+.chess-trainer-progress .ui-loading { margin:0; padding:4px 6px; border-color:var(--ui-line); box-shadow:none; }
+.chess-trainer-progress .ui-loading-heading { gap:4px; margin-bottom:2px; }
 .chess-trainer-progress .ui-loading-heading strong { font-size:12px; }
-.chess-trainer-progress .ui-loading-detail { font-size:11px; }
+.chess-trainer-progress .ui-loading-meter { height:4px; }
 .chess-trainer-progress .ui-loading-footer { display:none; }
+.chess-trainer-dock .chess-utility-tabs button { min-width:0; padding-inline:4px; font-size:12px; }
+.chess-trainer-dock .chess-utility-tabs small { font:700 10px var(--ui-mono); }
+.chess-trainer-dock .chess-utility-details { padding:2px 4px 4px 2px; overscroll-behavior:contain; }
+/* Keep recovery and Leave out of the primary action's hit area on state changes. */
+.chess-trainer-layout .chess-actions { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1fr); gap:5px; }
+.chess-trainer-layout .chess-actions button { grid-row:1; min-width:0; min-height:40px; padding:4px 5px; line-height:1.15; }
+.chess-trainer-submit { grid-column:1; }
+.chess-trainer-recover { grid-column:2; }
+.chess-trainer-leave { grid-column:3; }
+.chess-actions .chess-trainer-submit:not(:disabled) { border-color:var(--ui-accent); background:var(--ui-accent); color:white; font-weight:700; box-shadow:inset 0 1px rgb(255 255 255 / 30%); }
+.chess-trainer-board { position:relative; display:grid; grid-template:repeat(8,minmax(0,1fr)) / repeat(8,minmax(0,1fr)); aspect-ratio:1; touch-action:none; user-select:none; }
+.chess-app .chess-trainer-square { display:grid; place-items:center; position:relative; padding:0; min-width:0; min-height:0; border:0; border-radius:0; box-shadow:none; background:var(--ui-board-light); color:#36422f; }
+.chess-app .chess-trainer-square[data-tone=dark] { background:var(--ui-board-dark); color:#fffdf3; }
+.chess-trainer-square > span { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; }
+.chess-trainer-square svg,.chess-trainer-ghost svg { width:100%; height:100%; }
+.chess-app .chess-trainer-square[data-last=true] { box-shadow:inset 0 0 0 3px #dacf73; }
+.chess-app .chess-trainer-square[data-check=true] { box-shadow:inset 0 0 0 4px #af294c; }
+.chess-app .chess-trainer-square[data-selected=true] { box-shadow:inset 0 0 0 3px var(--ui-accent); }
+.chess-trainer-square[data-target=true]::after { content:''; position:absolute; width:24%; aspect-ratio:1; border-radius:50%; background:#334629aa; pointer-events:none; }
+.chess-trainer-square[data-capture=true]::after { width:86%; border:3px solid #334629b8; background:transparent; }
+.chess-app .chess-trainer-square:focus-visible { outline:3px solid #a41d5d; outline-offset:-4px; z-index:1; }
+.chess-trainer-square[data-ghost=true] > span { visibility:hidden; }
+.chess-trainer-ghost { display:block; position:absolute; z-index:2; width:12.5%; aspect-ratio:1; transform:translate(-50%,-50%); pointer-events:none; filter:drop-shadow(1px 3px 3px #0005); }
+.chess-trainer-square small { position:absolute; font:700 clamp(8px,2cqi,12px) var(--ui-mono); pointer-events:none; }
+.trainer-file { right:2px; bottom:0; }
+.trainer-row { left:2px; top:0; }
+.chess-trainer-sr { position:absolute; width:1px; height:1px; clip-path:inset(50%); white-space:nowrap; overflow:hidden; }
+.chess-trainer-promotion { max-width:calc(100% - 28px); border:1px solid var(--ui-line); background:var(--ui-raised); color:var(--ui-ink); }
+.chess-trainer-promotion::backdrop { background:rgb(31 21 25 / 48%); }
+.chess-trainer-promotion button { min-height:44px; }
 .chess-trainer-panel,.chess-trainer-grade,.chess-trainer-history { display:grid; gap:8px; min-width:0; }
 .chess-trainer-panel h3,.chess-trainer-panel h4,.chess-trainer-note { margin:0; }
 .chess-trainer-panel h3,.chess-trainer-panel h4 { display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
@@ -373,10 +413,7 @@ html[data-ui-material=solid] .chess-app { --ui-canvas:#eee8e4; }
 .chess-trainer-panel h4 { font-size:13px; }
 .chess-trainer-panel h3 small { padding:2px 8px; border-radius:99px; background:var(--ui-selection); color:var(--ui-accent-ink); font:700 12px var(--ui-mono); }
 .chess-trainer-note,.chess-trainer-panel h4 small { color:var(--ui-muted); font-size:12px; line-height:1.4; }
-.chess-trainer-picker { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:6px; }
-.chess-trainer-picker label { display:grid; gap:3px; min-width:0; font-size:12px; font-weight:700; }
-.chess-trainer-picker select,.chess-trainer-picker button { min-width:0; min-height:40px; padding:6px 8px; border:1px solid var(--ui-control-border); border-radius:var(--ui-radius); background:var(--ui-raised); color:var(--ink); }
-.chess-trainer-picker button { font-size:12px; }
+.chess-trainer-cohort { padding:7px; border:1px solid var(--ui-line); border-radius:var(--ui-radius); background:var(--ui-surface); }
 .chess-trainer-list { padding:0; margin:0; list-style:none; display:grid; gap:1px; border:1px solid var(--ui-line); border-radius:var(--ui-radius); background:var(--ui-line); }
 .chess-trainer-list li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:6px; align-items:center; min-height:42px; padding:3px 6px; background:var(--ui-raised); }
 .chess-trainer-list li:first-child { border-radius:7px 7px 0 0; }
@@ -403,7 +440,23 @@ html[data-ui-material=solid] .chess-app { --ui-canvas:#eee8e4; }
 .chess-trainer-history summary { padding-block:4px; font-size:12px; font-weight:700; cursor:pointer; }
 .chess-trainer-history details[open] summary { margin-bottom:5px; }
 @media(max-width:700px) {
- .chess-trainer-layout { grid-template-rows:minmax(0,1fr) minmax(280px,47%); }
+ .chess-setup-panel.chess-trainer-config { gap:9px; }
+ .chess-trainer-config .chess-field > .chess-segmented { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .chess-trainer-config .chess-field > .chess-segmented button { text-align:center; padding-inline:3px; }
+ .chess-app:has(.chess-trainer-layout) { grid-template-rows:38px minmax(0,1fr); }
+ .chess-trainer-layout { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(204px,1fr) minmax(270px,47%); gap:6px; padding:6px; }
+ .chess-trainer-dock { padding:6px; gap:4px; }
+ .chess-trainer-settings { gap:5px; }
+ .chess-trainer-settings label { grid-template-columns:auto minmax(0,1fr); gap:4px; }
+ .chess-trainer-position h2 { font-size:14px; }
+ .chess-trainer-layout .chess-board-wrap { padding:4px; }
+ .chess-trainer-dock .chess-utility-tabs { padding:2px; gap:2px; }
+ .chess-trainer-layout .chess-actions { padding-top:4px; }
+}
+@media(max-width:375px) {
+ .chess-trainer-layout { grid-template-rows:minmax(204px,1fr) minmax(302px,52%); }
+ .chess-trainer-settings { grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); }
+ .chess-trainer-dock .chess-utility-tabs button { padding-inline:2px; }
 }
 @media(max-width:420px) {
  .chess-toolbar--trainer strong { display:none; }
@@ -412,12 +465,13 @@ html[data-ui-material=solid] .chess-app { --ui-canvas:#eee8e4; }
 @media(max-width:345px) { .chess-toolbar--trainer .chess-mark { display:none; } }
 @media(pointer:coarse) {
  .chess-trainer-reorder button { width:44px; }
- .chess-trainer-picker select,.chess-trainer-picker button,.chess-trainer-reorder button,.chess-trainer-layout .chess-actions button { min-height:44px; }
+ .chess-app .chess-trainer-settings select,.chess-trainer-reorder button,.chess-trainer-layout .chess-actions button { min-height:44px; }
+ .chess-trainer-dock .chess-utility-tabs button { min-height:40px; }
 }
 @media(forced-colors:active) {
  /* The board is a diagram: keep both square colors and the last-move markers. */
  .chess-trainer-layout .chess-board-wrap { forced-color-adjust:none; }
- .chess-trainer-layout .chess-board-wrap :focus-visible { outline-color:Highlight; }
+ .chess-app .chess-trainer-square:focus-visible { outline-color:#751448; }
  .chess-trainer-loss { color:CanvasText !important; }
  .chess-trainer-reorder button[aria-disabled=true] { color:GrayText; opacity:1; }
  .chess-actions .chess-trainer-submit:not(:disabled) { outline:2px solid Highlight; outline-offset:-2px; }

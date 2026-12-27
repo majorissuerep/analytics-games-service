@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "id": "chess-candidate-trainer-branching",
+  "title": "Rank moves directly on the board and explore a FIFO of positions",
+  "source": {
+    "date": "2026-12-27",
+    "requestor": "user",
+    "summary": "The owner rejected PR #81 candidate 34573af: the opening needed a committed move, scoring started too late at a fixed budget, five picks and a separate picker created friction, and one chosen continuation discarded alternatives. Supersede both approvals for that candidate; retain their evidence as historical only. The revised Preview still needs the user's manual GUI QA."
+  },
+  "baseline": {
+    "commit": "5232dbc66a129522f6a6be4249b86aed4f48b39a",
+    "url": "https://analytics-games-service.vercel.app"
+  },
+  "scope": ["chess", "process"],
+  "outOfScope": [
+    "Merge or production deployment, alias changes, auto-merge, SSO bypass, or treating local or provider metadata as hosted acceptance",
+    "Changing Free both sides, opponent, pass-and-play, online or model arena behavior",
+    "A chosen single continuation or trainer Undo; the position queue and local session history replace linear trainer play",
+    "Accounts, analytics events, synchronized/saved training trees, anti-cheat against browser debugging, and custom or server-native trainer engines"
+  ],
+  "references": [
+    {"url": "https://elementary.io/images/screenshots/code.png", "adopt": "A stable primary work surface with grouped nearby settings and persistent navigation", "reject": "Tiny editor icons, a secondary picker that displaces the board, or copying shell chrome"},
+    {"url": "https://assets.zorincdn.com/zorin.com/images/home/hero/18.png", "adopt": "Subtle gloss and one softly rounded utility boundary; readable contrast on dense content", "reject": "Wallpaper artwork, shiny decoration inside the playfield, or vendor branding"},
+    {"url": "https://developer.gnome.org/hig/principles.html", "adopt": "Frequent actions close to the task, progressive disclosure of feedback, and a clear recovery path", "reject": "Burying Evaluate, Next position, engine, budget, or the queue behind a modal"},
+    {"url": "https://github.com/official-stockfish/Stockfish/blob/master/src/engine.cpp", "adopt": "Full-root MultiPV with a configured wall-clock movetime, one thread and the latest complete exact iteration", "reject": "Mixing depths, comparing separate child searches, or treating elapsed time or depth as a completion percentage"},
+    {"url": "https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2", "adopt": "Stockfish 19 Lite single-thread WebAssembly with its embedded NNUE; JS SHA-256 2ecba87750dc4dbd47085c1975610980f0cedba87ebab2e47a91f43ba5c3404c, WASM ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de", "reject": "The existing pthread/SharedArrayBuffer-dependent Stockfish 19 Smallnet build for embedded trainer; changing site isolation or substituting Stockfish 18 under a different label"}
+  ],
+  "requirements": [
+    {
+      "id": "BRANCH-BOARD", "app": "chess", "title": "Pick 1–10 moves immediately and keep an identical position",
+      "expected": "Candidate trainer opens on the initial board with White able to rank immediately. Drag or tap a piece and its legal target, or use the same squares by keyboard, to append SAN in rank order without a picker, confirmation or commit. Only a true promotion choice is required where applicable. Restore the exact starting diagram after a drag; side to move, castling, en passant, move counters, last move and repetition history remain unchanged. Up to min(10, legal moves) distinct moves; reject duplicates, illegal moves and overflow; any nonempty count can be evaluated, including one forced reply. Keep direct, accessible reorder and remove actions. Ordinary Chess modes remain unchanged.",
+      "proof": "dynamic", "severity": "major", "scenarios": ["trainer-queue", "trainer-edges", "trainer-narrow", "trainer-compact"]
+    },
+    {
+      "id": "BRANCH-ENGINE", "app": "chess", "title": "One bounded, real, blind engine search for the active position",
+      "expected": "A visible engine and 1–30 second budget selector are available in setup and at the active board. Run only one full-skill whole-root search, in a private browser worker tree, as soon as a blind nonterminal position opens. Support Stockfish 18 Lite (stockfish.js 18.0.8, existing pinned assets) and Stockfish 19 Lite (stockfish.js 19.0.2, pinned release assets), true single-thread WASM with embedded NNUE and no SharedArrayBuffer requirement. Prove both in the actual unmodified, non-isolated XP iframe with the real UCI names and asset digests; no server/main-thread search, external NNUE, cross-origin isolation changes or native engines in Trainer. Send the exact history as UCI position startpos moves or equivalent replay, not only the final FEN. Use go movetime 30000 at 30 seconds. Show indeterminate stage and elapsed wall time since the attempt began; record measured go-to-bestmove time separately from startup. Bound boot through readyok to 20 seconds and active search to the selected budget plus 3 seconds, and terminate and recover on overrun. Time-based depth and scores can vary by device, position and run. Before Evaluate only status leaves the private worker: no scores, ranks, PV, depth, best move or result payload. On finish, keep only the latest complete, exact batch covering all unique roots at the same depth, not the terminal bestmove or a partial/bounded/mixed-depth batch. Before lock, Cancel, startup failure or incomplete output retain all picks and pending entries and permit edit, Retry even with zero picks, or settings changes. Evaluate freezes the ordered list and settings until successful result or recovery. After lock, Cancel or failure preserves the snapshot and queue, Retry repeats the snapshot, and a settings change abandons the unevaluated lock and restarts blind with the same draft. Explicit Continue unscored after a locked failure records at most one unscored visit and still requires Next position. No timeout/failure/cancel scores or silently advances. Settings replacement, leave, reset, pagehide and unmount terminate stale work even at the same FEN; a restored page offers Retry rather than hanging. After reveal, settings apply only to the next position. The backlog and terminal/complete states never launch workers.",
+      "proof": "dynamic", "severity": "major", "scenarios": ["trainer-queue", "trainer-search", "trainer-narrow", "trainer-compact"]
+    },
+    {
+      "id": "BRANCH-METRICS", "app": "chess", "title": "An immutable blind grade, comparable settings, and editable exploration",
+      "expected": "Evaluate locks and logs at most one grade per visited position with path, side, submitted order and N, exact engine build/version, selected budget, actual search time and completed depth. Show that original order against engine top N, with rank and loss for every submitted move including off-list, from the side to move. Once feedback is revealed, any legal exploration edits up to ten may add, remove or reorder without changing the blind snapshot or its counts. Show normalized NDCG@N with gain(r)=max(0,N-r+1), discount divisor log2(i+1) at one-based pick i and engine order as ideal. Show recall@N (hits/N), and exact engine #1 both as first pick and found anywhere. Show cumulative inclusive 10, 20, …, 100 cp hit counts/rates for first pick and best of N per scored position and all submitted candidates per scored candidate. Partition rates by exact engine variant/build, actual UCI version, selected budget and N; never blend cohorts or imply a controlled strength comparison. Path/visit identity, not FEN or ply, owns each grade. Retain zero-sample unavailable rates, stable engine-order tie breaks, zero loss for equal cp/equal mate, and qualitative non-equal mate changes that miss pawn thresholds. Explicit unscored continuation is separate and never enters scored rates.",
+      "proof": "dynamic", "severity": "major", "scenarios": ["trainer-queue", "trainer-edges", "trainer-search"]
+    },
+    {
+      "id": "BRANCH-FIFO", "app": "chess", "title": "Follow queued positions in final candidate order, not single moves",
+      "expected": "Next position atomically appends each final candidate as an independent legal child of the unchanged current position, in final list order after all existing pending positions. It opens the oldest queued position, never asks the player to choose a single continuation, and retains each child's complete parent path, correct turn and rules history for the board, worker and grade. Distinct histories reaching the same FEN remain distinct visits. Show the path and ordered pending queue. e4, d4, c4, Nf3 at the root opens e4; e6, d6 under e4 opens d4 and leaves c4, Nf3, e4 e6, e4 d6 in that order. Terminal entries display their actual outcome, run no analysis and can advance the queue. An empty edited list queues no children but still opens the oldest sibling if present; when none remains retain the board and session and clearly show that the queue is complete. Repeated/stale Next cannot enqueue again or skip the newly opened position. No automatic traversal or search of the backlog. A new session resets queue and statistics.",
+      "proof": "dynamic", "severity": "major", "scenarios": ["trainer-queue", "trainer-edges"]
+    },
+    {
+      "id": "BRANCH-WINDOW", "app": "chess", "title": "Board-first workflow with reachable controls at actual XP sizes",
+      "expected": "Keep XP chrome, a board at least 192 CSS px square and usable details even at 320×640, restrained Prism colors and opaque score rows. In the 1000×760 XP window, maximized/restored, drag-resized, and at 390×844 and 320×640, show the board, side to move, visible engine/time settings and fixed navigation around one selected-details scroller for rankings, feedback, queue or session. The dock keeps a compact path; full paths wrap in Queue details and never expand the dock. Evaluate, Next position, Cancel, Retry, explicit unscored action and Leave are hit-testable before auto-scrolling, including after long details have scrolled. Keyboard users select a piece and legal target without losing visible square focus after adding. Retain separate viewport sequences for each narrow size, including blind, locked, error and next or complete; test touch/drag, N=10 and queue data, solid material, reduced motion, forced colors and no document overflow.",
+      "proof": "dynamic", "severity": "major", "scenarios": ["trainer-queue", "trainer-narrow", "trainer-compact"]
+    },
+    {
+      "id": "BRANCH-TESTING", "app": "process", "title": "Independently gate and hand off the revised testing-only build",
+      "expected": "Record the owner's rejection of the previous design and do not reuse its readiness or candidate approval. Freeze independently reviewed revised inputs and collect exact-tree optimized-build evidence, real browser-engine evidence including a 30-second path, required CI and independent candidate review. Identify the immutable protected Vercel Preview and revision; confirm the same optimized build with real engines and isolated database on loopback only. Readiness, exact candidate CI and promotion must pass for testing handoff. When the normal protected SSO session is unavailable, record the deployed gate and hosted runtime acceptance as pending; provider metadata or an anonymous SSO redirect is protection evidence only. Authorized hosted verification requires independent evidence from that deployed revision, separate from loopback and owner manual GUI QA. Do not merge, enable auto-merge, change protection or production, or substitute automated or agent browser tests for required user manual GUI QA.",
+      "proof": "process", "severity": "major", "scenarios": ["trainer-testing"]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "trainer-queue", "app": "chess", "viewport": {"width": 1280, "height": 900}, "window": "actual 1000×760 XP frame; resizable, maximized and restored",
+      "initialState": "Open Candidate trainer with a real bundled engine, starting White board, no previously visited positions",
+      "actions": ["Drag and tap e4, d4, c4, Nf3 into rank order from the same starting position. Reject duplicate/illegal picks, edit or reorder without moving, and observe no result until Evaluate.", "Evaluate, inspect the original four, edit the exploration list and restore the example final order without scoring again. Next opens e4; rank e6 and d6, evaluate, then Next opens d4. Inspect c4, Nf3, e4 e6 and e4 d6 in exact FIFO order and progress to a White grandchild.", "Check both scored cohorts, maximize/restore and drag-resize. Leave then confirm live hints and ordinary moves in Free both sides."],
+      "expected": ["White can rank immediately, every addition preserves the baseline, and the revealed feedback is immutable.", "Only the final rank order adds children and an older waiting position always wins.", "Queue, budget, board, feedback and actions stay readable; ordinary hints are unchanged."],
+      "artifacts": ["viewport", "sequence", "log"], "critical": true
+    },
+    {
+      "id": "trainer-search", "app": "chess", "viewport": {"width": 1280, "height": 900}, "window": "actual XP frame with real bundled browser workers",
+      "initialState": "Open an active root with search already running before a pick is made",
+      "actions": ["Observe both real engines and verify their names and served JS/WASM digests in the unmodified embedded XP frame, without extra NNUE downloads or analysis API calls. Instrument go movetime 30000, readyok, bestmove and elapsed engine time on an active nonterminal position with a responsive board and early Evaluate. Verify every legal root, side to move and configured versus measured time.", "Replace settings during a blind run. Test real initialization failure, zero-pick Retry, startup and overrun timeout, Cancel and Retry before and after lock, worker completion hidden before Evaluate and stale same-position output. Exercise reconfiguration, Leave, reset, pagehide/restoration and unmount. Inspect messages crossing the worker boundary before Evaluate, not just DOM visibility.", "Use exact iteration fixtures with a complete batch followed by mixed, bounded, duplicate or truncated output and a different bestmove, plus invalid-only output. Verify the complete batch wins and invalid-only is recoverable. Retain engine build/version, budget, measured duration, depth and N per scored visit."],
+      "expected": ["Both advertised engines work, and the 30-second path uses real wall-clock search.", "Only the active worker can reveal the locked draft's score; no pre-reveal result payload or stale work after replacement.", "Timing limitations and variant footing are explicit."],
+      "artifacts": ["viewport", "sequence", "log"], "critical": true
+    },
+    {
+      "id": "trainer-edges", "app": "chess", "viewport": {"width": 1280, "height": 900}, "window": "actual XP frame and controlled legal/history/metric tests",
+      "initialState": "Variable-size drafts and targeted legal continuation fixtures",
+      "actions": ["Evaluate N=1 and N=10, reject an eleventh candidate, and verify cohorts changing one key at a time (build or actual UCI version, budget, N). Fixture for N=2: engine A,B,C,D, picks B,D, losses 10 and 125 cp, recall 1/2, NDCG 1/(2+1/log2(3)), neither exact-#1 hit, and 10 cp first/best 1/1, all 1/2. Include equal scores, mate policy, off-list rank, explicit skip and zero samples.", "Exercise promotions, capture/en passant, castling, one legal move and checkmate. Replay Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1 and Nc3 Nf6 Nb5 Ng8 Nc3 Nf6 Nb1; assert equal FEN, distinct worker position commands and grades/visits, and only the first Ng8 continuation is a terminal threefold. Never assert diagnostic centipawns on a timed run.", "After reveal edit the list and verify counts stay fixed. Remove all planned children first with siblings and then with no siblings; test terminal advance and duplicate/stale Next. Confirm terminal and complete states start no workers."],
+      "expected": ["Unequal list sizes score and group correctly; no fabricated pawn values for mate.", "Candidate collection has no rules or history side effects, and queued children inherit exact parent history.", "Terminal branches and empty queues recover without background work or lost session data."],
+      "artifacts": ["viewport", "sequence", "log"], "critical": true
+    },
+    {
+      "id": "trainer-narrow", "app": "chess", "viewport": {"width": 390, "height": 844}, "window": "actual XP frame at 390×844",
+      "initialState": "Real embedded Candidate trainer, touch or keyboard, selectable engine and budget",
+      "actions": ["Hit-test engine, budget, Evaluate, Cancel, Retry, Continue unscored, Next position and Leave before automatic scroll even after long details scroll. Add by touch and keyboard and retain visible square focus.", "Capture blind, locked, error and next or complete. Observe long details, waiting clock and recovery, then check solid material, forced colors and reduced motion."],
+      "expected": ["Primary controls remain reachable, the board keeps both tones and only chosen details scroll.", "Blind and feedback states are distinct, progress/error is scoped and recovery stays reachable."],
+      "artifacts": ["viewport", "sequence", "log"], "critical": true
+    },
+    {
+      "id": "trainer-compact", "app": "chess", "viewport": {"width": 320, "height": 640}, "window": "actual XP frame at 320×640",
+      "initialState": "Same embedded flow as trainer-narrow with the shortest supported dock",
+      "actions": ["Repeat trainer-narrow with the compact geometry; hit-test fixed controls before auto-scroll even when long details have scrolled. Capture blind, locked, error and next or complete at this exact viewport."],
+      "expected": ["Board remains at least 192 CSS px square with usable details, paths do not expand the dock, touch and keyboard remain operable, and no primary action is clipped."],
+      "artifacts": ["viewport", "sequence", "log"], "critical": true
+    },
+    {
+      "id": "trainer-testing", "app": "process", "viewport": {"width": 1280, "height": 900}, "window": "exact revised optimized loopback and separate protected immutable Vercel Preview",
+      "initialState": "Draft PR #81 and prior revision explicitly superseded",
+      "actions": ["Record the new independent readiness review, exact candidate report and required CI; retain artifact, review and gate receipt.", "Confirm Preview type, revision and existing protection, and verify loopback identity and binding. Handoff manual board/queue, engine, clock and narrow test steps; verify live production still serves its baseline."],
+      "expected": ["An anonymous SSO redirect establishes protection, not acceptance. Report hosted verification as pending if authorized access is unavailable; testing handoff still requires fresh readiness, exact-tree CI and promotion.", "The PR stays draft and unmerged; neither protection nor production is changed."],
+      "artifacts": ["log"], "critical": true
+    }
+  ],
+  "risks": [
+    {"risk": "Background analysis could spoil a blind submission or continue after configuration changes.", "resolution": "Keep the complete unscored root analysis inside one expendable dedicated worker until Evaluate; terminate generation on invalidation and never search pending positions."},
+    {"risk": "Fast settings or slow devices could yield a partial root iteration, and wall-clock results are not deterministic.", "resolution": "Require a complete same-depth exact batch and show recovery otherwise; record variant, budget, duration and depth; split statistics by variant/version, budget and N."},
+    {"risk": "Picks could commit or mutate the board; queued branches could inherit the wrong turn or lose reversible history.", "resolution": "Use immutable parent-linked paths and rebuild legal history only when opening a branch. A board pick appends a legal move id and no chess move is applied."},
+    {"risk": "Long score lists, queue and background work could compete with board and controls on phones.", "resolution": "Reserve one stable board-first dock and one selected-detail scroll owner; independent viewport, resize and pre-scroll hit-testing."}
+  ],
+  "rollout": {
+    "target": "Protected Vercel Preview only on draft PR #81. Testing handoff may proceed after readiness, exact-candidate CI and promotion if deployed verification is pending normal SSO. Deployed acceptance is separate and never inferred from metadata, a redirect or loopback. User manual GUI QA and separate authorization are mandatory before any production action.",
+    "requiredGates": ["request", "promotion", "deployed"],
+    "rollbackCommit": "5232dbc66a129522f6a6be4249b86aed4f48b39a",
+    "rollbackTriggers": ["An evaluated or candidate move accidentally commits the baseline", "An obsolete/partial engine result scores or spoils a blind draft", "Queue order, history or immutable blind metrics are wrong", "Primary actions are unreachable in supported windows"],
+    "hotfixPolicy": "Withdraw or revise a failing Preview; do not use the rejected 34573af as an approved fallback. Any later production release needs separate authorization and its own deployed acceptance.",
+    "acceptanceOwner": "coordinator",
+    "reviewer": "chess_trainer_independent_review"
+  }
+}
